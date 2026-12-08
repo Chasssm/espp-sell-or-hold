@@ -35,7 +35,7 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
 ```
 
-Use `requirements-cpu-lock.txt` for a CPU-only setup. The reported neural and Kronos run manifests select CUDA. The exact market snapshots, source assets, predictions, and checkpoint files are local artifacts excluded from Git.
+Use `requirements-cpu-lock.txt` for a CPU-only setup. The reported neural and Kronos run manifests select CUDA. The exact market snapshots, downloaded source assets, and checkpoint files stay local. The reported metrics, manifests, predictions, and figures are tracked in results/.
 
 ## Reproduction commands
 

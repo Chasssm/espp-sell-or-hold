@@ -1,0 +1,57 @@
+asset_sha256:
+  checkpoints\kronos\26966d0035065a0cae0ebad7af8ece35bc1fb51c\config.json: 0b30a443affb03e05a876a083857de9164f899feb7b4d261da02c485c9a3e3b6
+  checkpoints\kronos\26966d0035065a0cae0ebad7af8ece35bc1fb51c\model.safetensors: b97ec46b3b72160509e289183eaf7bdf5f0dac5bb9b49522f6d46638a99a8717
+  checkpoints\kronos\67b630e67f6a18c9e9be918d9b4337c960db1e9a\LICENSE: acb2d194d378204e5f2be4dcd24d39ecac437903620c790c3315a96dab388fdc
+  checkpoints\kronos\67b630e67f6a18c9e9be918d9b4337c960db1e9a\model\__init__.py: f8f856ca3fedadcaac97e196be23d1aeda1c3c9ffe8903d66d43ea3bcac6240c
+  checkpoints\kronos\67b630e67f6a18c9e9be918d9b4337c960db1e9a\model\kronos.py: 0a5f90282e2039c2de0771473419715c845def154896dbd0f5747837e6241032
+  checkpoints\kronos\67b630e67f6a18c9e9be918d9b4337c960db1e9a\model\module.py: a07edbadc0e96804c8158c021bbc6063bb7cc43b34d7fc470d5c8ff2005a409f
+  checkpoints\kronos\f4e68697d9d5aed55cef5c96aabc3376bcad9f81\config.json: 70daca2cb11e3a979dd6b8ac12ee08e2aace877acf28f5b8dfb4fe5609736201
+  checkpoints\kronos\f4e68697d9d5aed55cef5c96aabc3376bcad9f81\model.safetensors: a7d5f37e2e9fbd9891f7d7d4f72574512dd1f704fee14223e0a8cd0fbf54197c
+best_epoch: 3
+best_validation_loss: 3.0208377114657696
+device: cuda
+epochs_run: 6
+fine_tuned_checkpoint_sha256: 84c10c88bc003e51c84f3810f8e9e65ac07e4dc5269b14ed8b21ad81c67c2b6e
+future_inputs: session dates only
+horizon_sessions: 20
+lookback_sessions: 60
+packages:
+  einops: 0.8.1
+  huggingface-hub: 0.33.1
+  safetensors: 0.6.2
+  torch: 2.14.1+cu126
+  tqdm: 4.67.1
+paper_pretraining_cutoff: 2024-06 (family-level; exact checkpoint and MRVL membership
+  unverified)
+price_score: mean-path final close / next open - 1; excludes forecast dividends
+public_weight_release: '2025-07-01'
+settings:
+  asset_dir: checkpoints/kronos
+  batch_size: 8
+  clip: 5
+  device: auto
+  max_context: 2048
+  model_id: NeoQuasar/Kronos-mini
+  model_revision: f4e68697d9d5aed55cef5c96aabc3376bcad9f81
+  sample_count: 5
+  seed: 42
+  source_revision: 67b630e67f6a18c9e9be918d9b4337c960db1e9a
+  temperature: 1.0
+  tokenizer_id: NeoQuasar/Kronos-Tokenizer-2k
+  tokenizer_revision: 26966d0035065a0cae0ebad7af8ece35bc1fb51c
+  top_k: 0
+  top_p: 0.9
+snapshot_sha256:
+  data\raw\v1_MRVL_2020-01-01_2026-12-01.csv: e617dda26b07c5bb040ca7264ae6412bf16151064fa7c5368e4fe99e1b23cd8b
+training:
+  batch_size: 16
+  checkpoint: checkpoints/phase6_kronos_mini.pt
+  device: cuda
+  learning_rate: 1.0e-05
+  max_epochs: 10
+  patience: 3
+  seed: 42
+training_windows: 1159
+validation_first_decision: '2025-01-02'
+validation_last_decision: '2025-08-01'
+validation_windows: 145

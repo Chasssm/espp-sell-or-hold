@@ -61,7 +61,7 @@ All 145 saved validation probabilities matched with a recorded maximum absolute 
 
 ## Report and presentation artifacts
 
-The figure and table copies under `results/report/` are a local report bundle. The links below point to the canonical outputs, which are also local and ignored by Git.
+The figure and table copies under `results/report/` are a local report bundle. The links below point to the canonical outputs tracked in Git.
 
 | Use | Artifact |
 |---|---|

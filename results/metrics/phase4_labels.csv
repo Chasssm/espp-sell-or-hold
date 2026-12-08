@@ -1,0 +1,3 @@
+ticker,split,samples,hold,hold_fraction,mean_excess_return,sell
+MRVL,train,1159,684,0.5901639344262295,0.0318373927644462,475
+MRVL,validation,145,67,0.46206896551724136,-0.04033840997315953,78

@@ -1,0 +1,119 @@
+config:
+  backtest:
+    cash_return: 0.0
+    execution_timing: next_open_or_horizon_close
+    lot_policy: null
+    risk_free_rate: null
+    tax_treatment: excluded
+    transaction_costs: 0.0
+  baselines:
+    regularization_c:
+    - 0.01
+    - 0.1
+    - 1.0
+    - 10.0
+  data:
+    cache_dir: data/raw
+    end_date: '2026-12-01'
+    interval: 1d
+    source: yfinance
+    start_date: '2020-01-01'
+    tickers:
+      targets:
+      - MRVL
+  device: auto
+  evaluation:
+    decision_threshold: 0.5
+  features:
+    lookback_sessions: 60
+    names:
+    - return_1d
+    - close_to_mean
+    - return_volatility
+    - intraday_range
+    - open_to_close
+    rolling_sessions: 20
+  labels:
+    horizon_sessions: 20
+    strategy: terminal_excess_return
+    threshold: 0.0
+  models:
+    foundation:
+      checkpoint_revisions: null
+      code: https://github.com/shiyu-coder/Kronos
+      forecast_to_score: null
+      mini: NeoQuasar/Kronos-mini
+      mini_tokenizer: NeoQuasar/Kronos-Tokenizer-2k
+      small: NeoQuasar/Kronos-small
+      small_tokenizer: NeoQuasar/Kronos-Tokenizer-base
+      verified_checkpoint_cutoff: null
+    optional:
+    - kronos_small_zero_shot
+    - kronos_small_fine_tuned
+    primary:
+    - immediate_sell
+    - buy_and_hold
+    - logistic_regression
+    - mlp
+    - cnn1d
+    - kronos_mini_zero_shot
+    - kronos_mini_fine_tuned
+  neural_training:
+    batch_size: 32
+    learning_rate: 0.001
+    max_epochs: 50
+    patience: 10
+  seed: 42
+  split:
+    test_end: '2026-12-01'
+    test_start: '2025-09-01'
+    train_start: '2020-01-01'
+    validation_start: '2025-01-01'
+fine_tuned_checkpoint_sha256: 84c10c88bc003e51c84f3810f8e9e65ac07e4dc5269b14ed8b21ad81c67c2b6e
+first_decision: '2025-09-02'
+hold: 169
+kronos_asset_sha256:
+  checkpoints\kronos\26966d0035065a0cae0ebad7af8ece35bc1fb51c\config.json: 0b30a443affb03e05a876a083857de9164f899feb7b4d261da02c485c9a3e3b6
+  checkpoints\kronos\26966d0035065a0cae0ebad7af8ece35bc1fb51c\model.safetensors: b97ec46b3b72160509e289183eaf7bdf5f0dac5bb9b49522f6d46638a99a8717
+  checkpoints\kronos\67b630e67f6a18c9e9be918d9b4337c960db1e9a\LICENSE: acb2d194d378204e5f2be4dcd24d39ecac437903620c790c3315a96dab388fdc
+  checkpoints\kronos\67b630e67f6a18c9e9be918d9b4337c960db1e9a\model\__init__.py: f8f856ca3fedadcaac97e196be23d1aeda1c3c9ffe8903d66d43ea3bcac6240c
+  checkpoints\kronos\67b630e67f6a18c9e9be918d9b4337c960db1e9a\model\kronos.py: 0a5f90282e2039c2de0771473419715c845def154896dbd0f5747837e6241032
+  checkpoints\kronos\67b630e67f6a18c9e9be918d9b4337c960db1e9a\model\module.py: a07edbadc0e96804c8158c021bbc6063bb7cc43b34d7fc470d5c8ff2005a409f
+  checkpoints\kronos\f4e68697d9d5aed55cef5c96aabc3376bcad9f81\config.json: 70daca2cb11e3a979dd6b8ac12ee08e2aace877acf28f5b8dfb4fe5609736201
+  checkpoints\kronos\f4e68697d9d5aed55cef5c96aabc3376bcad9f81\model.safetensors: a7d5f37e2e9fbd9891f7d7d4f72574512dd1f704fee14223e0a8cd0fbf54197c
+kronos_settings:
+  asset_dir: checkpoints/kronos
+  batch_size: 8
+  clip: 5
+  device: auto
+  max_context: 2048
+  model_id: NeoQuasar/Kronos-mini
+  model_revision: f4e68697d9d5aed55cef5c96aabc3376bcad9f81
+  sample_count: 5
+  seed: 42
+  source_revision: 67b630e67f6a18c9e9be918d9b4337c960db1e9a
+  temperature: 1.0
+  tokenizer_id: NeoQuasar/Kronos-Tokenizer-2k
+  tokenizer_revision: 26966d0035065a0cae0ebad7af8ece35bc1fb51c
+  top_k: 0
+  top_p: 0.9
+last_decision: '2026-10-30'
+last_label_end: '2026-11-30'
+logistic_reconstruction:
+  checkpoint: checkpoints\phase7_logistic_regression.npz
+  checkpoint_sha256: 11da3bec671c5efb1f82c0e4cdd7aff73c3e3addc987d0c962ddbe94c87bf229
+  phase3_snapshot_sha256:
+    data\raw\v1_MRVL_2020-01-01_2026-12-01.csv: e617dda26b07c5bb040ca7264ae6412bf16151064fa7c5368e4fe99e1b23cd8b
+  regularization_c: 0.01
+  scikit_learn: 1.9.1
+  seed: 42
+  training_samples: 1159
+  validation_max_probability_difference: 0.0
+  validation_samples: 145
+neural_checkpoint_sha256:
+  checkpoints\phase4_cnn1d.pt: 29b1248e8390d4e9a549e74619972c28d56b83c58e049d48165db616a59d6dca
+  checkpoints\phase4_mlp.pt: 40dd1f08ee53f2fae8ad20763b7d48631f4742ea30607ed726c6b9e51ed39f19
+samples: 294
+sell: 125
+snapshot_sha256:
+  data\raw\v1_MRVL_2020-01-01_2026-12-01.csv: e617dda26b07c5bb040ca7264ae6412bf16151064fa7c5368e4fe99e1b23cd8b

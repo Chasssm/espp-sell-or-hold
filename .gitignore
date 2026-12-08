@@ -12,11 +12,15 @@ __pycache__/
 !/data/processed/.gitkeep
 /results/figures/*
 !/results/figures/.gitkeep
+!/results/figures/phase[3-7]_*.png
 /results/metrics/*
 !/results/metrics/.gitkeep
+!/results/metrics/phase[3-7]_*.csv
+!/results/metrics/phase[3-7]_*.yaml
 /results/report/
 /results/predictions/*
 !/results/predictions/.gitkeep
+!/results/predictions/phase[3-7]_*.csv
 /checkpoints/*
 !/checkpoints/.gitkeep
 

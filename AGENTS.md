@@ -6,4 +6,4 @@
 - Keep features causal, fit preprocessing on training data only, and purge samples whose future label windows cross split boundaries.
 - Use validation data for tuning and reserve test data for final comparisons on common dates.
 - Record seeds, device, resolved dependency versions, data provenance, and checkpoint provenance for each run.
-- Keep generated datasets, results, and checkpoints local. Ask for approval before committing or pushing.
+- Keep datasets, checkpoints, and temporary results local. Track approved publication outputs under results/. Ask for approval before committing or pushing.

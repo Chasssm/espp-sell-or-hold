@@ -1,0 +1,86 @@
+config:
+  backtest:
+    cash_return: 0.0
+    execution_timing: next_open_or_horizon_close
+    lot_policy: null
+    risk_free_rate: null
+    tax_treatment: excluded
+    transaction_costs: 0.0
+  baselines:
+    regularization_c:
+    - 0.01
+    - 0.1
+    - 1.0
+    - 10.0
+  data:
+    cache_dir: data/raw
+    end_date: '2026-12-01'
+    interval: 1d
+    source: yfinance
+    start_date: '2020-01-01'
+    tickers:
+      targets:
+      - MRVL
+  device: auto
+  evaluation:
+    decision_threshold: 0.5
+  features:
+    lookback_sessions: 60
+    names:
+    - return_1d
+    - close_to_mean
+    - return_volatility
+    - intraday_range
+    - open_to_close
+    rolling_sessions: 20
+  labels:
+    horizon_sessions: 20
+    strategy: terminal_excess_return
+    threshold: 0.0
+  models:
+    foundation:
+      checkpoint_revisions: null
+      code: https://github.com/shiyu-coder/Kronos
+      forecast_to_score: null
+      mini: NeoQuasar/Kronos-mini
+      mini_tokenizer: NeoQuasar/Kronos-Tokenizer-2k
+      small: NeoQuasar/Kronos-small
+      small_tokenizer: NeoQuasar/Kronos-Tokenizer-base
+      verified_checkpoint_cutoff: null
+    optional:
+    - kronos_small_zero_shot
+    - kronos_small_fine_tuned
+    primary:
+    - immediate_sell
+    - buy_and_hold
+    - logistic_regression
+    - mlp
+    - cnn1d
+    - kronos_mini_zero_shot
+    - kronos_mini_fine_tuned
+  neural_training:
+    batch_size: 32
+    learning_rate: 0.001
+    max_epochs: 50
+    patience: 10
+  seed: 42
+  split:
+    test_end: '2026-12-01'
+    test_start: '2025-09-01'
+    train_start: '2020-01-01'
+    validation_start: '2025-01-01'
+device: cuda
+models:
+  cnn1d:
+    best_epoch: 10
+    checkpoint: checkpoints\phase4_cnn1d.pt
+    epochs_run: 20
+    validation_loss: 0.65399169921875
+  mlp:
+    best_epoch: 1
+    checkpoint: checkpoints\phase4_mlp.pt
+    epochs_run: 11
+    validation_loss: 0.6751836538314819
+snapshot_sha256:
+  data\raw\v1_MRVL_2020-01-01_2026-12-01.csv: e617dda26b07c5bb040ca7264ae6412bf16151064fa7c5368e4fe99e1b23cd8b
+torch_version: 2.14.1+cu126
