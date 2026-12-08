@@ -1,0 +1,56 @@
+# Provisional defaults. null marks an unresolved research choice.
+seed: 42
+device: auto
+data:
+  source: yfinance
+  interval: 1d
+  start_date: '2020-01-01'
+  end_date: '2026-12-01'  # Exclusive snapshot boundary.
+  cache_dir: data/raw
+  listing_starts:
+    GEV: '2024-04-02'  # Exclude when-issued history from the research panel.
+  tickers:
+    targets: [MRVL, GEV]
+    semiconductor_peers: [NVDA, AMD, AVGO, QCOM]
+    energy_industrial_peers: [ETN, PWR, NEE, VST]
+
+# All boundaries are inclusive starts except test_end, which is exclusive.
+split:
+  train_start: '2020-01-01'
+  validation_start: '2025-01-01'
+  test_start: '2025-09-01'
+  test_end: '2026-12-01'
+
+features:
+  names: [return_1d, close_to_mean, return_volatility, intraday_range, open_to_close]
+  rolling_sessions: 20
+  lookback_sessions: 60
+
+labels:
+  strategy: null
+  horizon_sessions: 20
+  parameters: null
+
+models:
+  primary: [immediate_sell, buy_and_hold, logistic_regression, mlp, cnn1d, kronos_mini_zero_shot, kronos_mini_fine_tuned]
+  optional: [kronos_small_zero_shot, kronos_small_fine_tuned]
+  foundation:
+    code: https://github.com/shiyu-coder/Kronos
+    mini: NeoQuasar/Kronos-mini
+    mini_tokenizer: NeoQuasar/Kronos-Tokenizer-2k
+    small: NeoQuasar/Kronos-small
+    small_tokenizer: NeoQuasar/Kronos-Tokenizer-base
+    checkpoint_revisions: null
+    verified_checkpoint_cutoff: null
+    forecast_to_score: null
+
+evaluation:
+  decision_threshold: null
+
+backtest:
+  execution_timing: null
+  lot_policy: null
+  transaction_costs: null
+  tax_treatment: null
+  cash_return: null
+  risk_free_rate: null
