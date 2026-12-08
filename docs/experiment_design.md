@@ -1,44 +1,41 @@
-# Experiment design
+# Final experimental design
 
-## Research questions
+## Scope and research questions
 
-Can daily market data improve employee sell-or-hold decisions over immediate sell and buy-and-hold? Compare logistic regression, an MLP and a 1D-CNN trained from scratch, and zero-shot versus fine-tuned Kronos-mini. Kronos-small zero-shot and fine-tuned are optional. Measure both within-stock performance and transfer to a stock held out of fitting and validation.
+This within-stock study uses MRVL only.
 
-## Data and proposed periods
+1. Do the locally trained MLP and 1D CNN improve on Immediate Sell, Buy and Hold, and Logistic Regression?
+2. How does zero-shot Kronos-mini compare with those local baselines on the same windows?
+3. Does predictor-only fine-tuning improve Kronos-mini over its zero-shot checkpoint?
 
-Use the configured daily Yahoo Finance snapshots for MRVL and GEV, semiconductor peers NVDA, AMD, AVGO and QCOM, and energy and industrial peers ETN, PWR, NEE and VST. The provisional seed is 42 and the windows use 60 input sessions and a 20-session outcome horizon. All three are configurable.
+## Data and features
 
-| Partition | Inclusive start | Exclusive end |
+The frozen daily Yahoo Finance snapshot covers January 2, 2020 through November 30, 2026. The chronological split boundaries are 2020-01-01, 2025-01-01, 2025-09-01, and 2026-12-01, with each ending boundary exclusive. Training, validation, and test have 1,159, 145, and 294 eligible windows. Each feature window includes 60 sessions ending at decision close. The local models use adjusted-close daily returns, distance from the 20-session adjusted-close mean, 20-session return volatility, intraday range relative to close, and open-to-close return. Standardization is fitted on eligible training windows only and frozen for later splits. Incomplete windows and targets reaching the next split boundary are excluded. Earlier observed bars can warm up later splits.
+
+## Target and metrics
+
+Let `t` denote the decision session and `d(s)` the cash dividend entitlement at session `s`. For one split-normalized share:
+
+- `W_sell = open(t + 1) + d(t + 1)`.
+- `W_hold = close(t + 20) + sum(d(s), s = t + 1 through t + 20)`.
+- `D = W_hold / W_sell - 1`. The target is HOLD when `D > 0`, otherwise SELL.
+
+The already-owned lot receives the execution-session ex-date dividend under both actions. Execution uses Yahoo's split-normalized prices, and cash interest, transaction costs, and taxes are zero. [Yahoo adjustment methodology](https://help.yahoo.com/kb/SLN28256.html)
+
+We report accuracy, precision, recall, F1, and ROC-AUC, with HOLD positive. Undefined precision, recall, and F1 are recorded as zero. Single-class ROC-AUC is unavailable. Local classifiers use a HOLD probability threshold of 0.5. Kronos uses its raw return score for ROC-AUC and predicts HOLD for a strictly positive score. Mean excess return averages realized (D) for HOLD decisions and zero for SELL decisions across all windows.
+
+## Model specifications
+
+| Model | Architecture or rule | Fitting and selection |
 |---|---|---|
-| Training | 2020-01-01 | 2025-01-01 |
-| Validation | 2025-01-01 | 2025-09-01 |
-| Primary test | 2025-09-01 | 2026-12-01 |
+| Immediate Sell | Always SELL at the next open | Fixed |
+| Buy and Hold | Always HOLD through the horizon close | Fixed |
+| Logistic Regression | Binary linear logit over 300 flattened standardized inputs | scikit-learn, seed 42, maximum 2,000 iterations. Validation ROC-AUC selected (C=0.01) from `[0.01, 0.1, 1, 10]`. |
+| MLP | 300 inputs, hidden layers of 64 and 32 with ReLU, one output logit | Adam at 0.001, batch 32, binary cross-entropy with logits, seed 42. Up to 50 epochs with validation-loss patience 10. Best epoch 1 of 11. |
+| 1D CNN | Five input channels, width-3 convolutions with 32 and 64 filters, ReLU, global average pooling, one logit | Same supervised settings as MLP. Best epoch 10 of 20. |
+| Kronos-mini zero-shot | Official 4.1M-parameter autoregressive predictor and Tokenizer-2k | Frozen model and tokenizer. |
+| Kronos-mini fine-tuned | Same predictor and frozen tokenizer | Native two-token cross-entropy on the 20-session suffix after prefix-only normalization. AdamW at 1e-5, batch 16, seed 42, up to 10 epochs with validation-loss patience 3. Best epoch 3 of 6. |
 
-These are calendar boundaries. Session assignment uses each ticker's observed daily bars. The Kronos paper reports pretraining through June 2024. The primary dates are provisional until the model and tokenizer revisions and their cutoffs are verified. Confirm that any optional checkpoint also qualifies before including it in the primary comparison. [Kronos paper](https://arxiv.org/html/2508.02739v1)
+The MLP and CNN were trained from scratch with BenchStreet as an architectural reference. Both Kronos runs use the same 60 raw OHLCV bars, future session timestamps, and model-native amount proxy and window normalization. Inference uses CUDA, seed 42, batch 8, five sampled paths averaged by the predictor, temperature 1.0, top-p 0.9, top-k 0, clipping at 5, and maximum context 2,048. The score is predicted final close divided by predicted next open minus one. [BenchStreet](https://github.com/puffinsoft/benchstreet), [pinned Kronos source](https://github.com/shiyu-coder/Kronos/tree/67b630e67f6a18c9e9be918d9b4337c960db1e9a)
 
-GEV began regular-way trading on 2024-04-02. The raw Yahoo snapshot includes earlier when-issued dates, which the pipeline excludes from the research panel. GEV contributes fewer training observations after listing, feature warm-up, the input window, and horizon purging. Report sample counts by ticker, compare with and without peer pooling, and report GEV separately. Never fill in pre-listing observations. [GE Vernova investor FAQ](https://www.gevernova.com/investors/faq)
-
-## Pipeline and leakage controls
-
-- Cache each exact ticker and date request. Retain Yahoo's OHLCV, adjusted close, dividends, and splits. Yahoo's historical OHLC may already be split-normalized. Never apply split ratios a second time to that series.
-- Use adjusted-close ratios for close-based returns and relative price features, and same-bar OHLC ratios for intraday shape. Keep the provider fields for later execution and dividends accounting. A historical Yahoo snapshot can be revised and does not establish point-in-time adjustment provenance. Record snapshot dates and hashes before experiments, and validate corporate-action conventions against known events before implementing a ledger.
-- Treat conflicting duplicates and impossible bars as errors. Preserve internal gaps and exclude affected windows. The default research calendar is the union of observed sessions for this US panel. Supply an authoritative session index when checking single-ticker histories or gaps shared by the whole panel.
-- The input window ends at decision-session close. Future endpoints record the last session used by an outcome. Drop windows whose endpoint reaches the next split or whose required bars are missing. Later splits can use already observed history for warm-up. Fit pooled standardization only on eligible training windows.
-- In within-stock runs, fit and validate on that ticker. In transfer runs, exclude the held-out ticker from training, scaler fit, and validation. In pooled runs, report per-ticker metrics and their macro average. Peer inclusion is a methodological choice subject to possible selection and survivorship bias.
-
-## Candidate sell-or-hold labels
-
-Let t be the decision close, e the first executable session after t, and H the configured horizon in trading sessions. Let W_hold(s) and W_sell(s) be the value at session s of identical starting lots under holding through s and selling at e with proceeds carried in cash. Both require explicit execution, dividend, cash, friction, and tax conventions. Define D(s) = W_hold(s) / W_sell(s) - 1. Label 1 denotes Hold in both candidates. These are proposals.
-
-| Candidate | Mathematical rule | Advantages and limitations |
-|---|---|---|
-| Terminal excess return | Hold iff D(t + H) > τ, where τ is a preset margin above immediate sell. | Simple and comparable to a terminal forecast. Sensitive to the endpoint, and ignores intervening drawdown. |
-| Drawdown-adjusted excess return | Let MDD = max over e ≤ u ≤ v ≤ t + H of [1 - W_hold(v) / W_hold(u)]. Hold iff D(t + H) - λ × MDD > τ, with λ ≥ 0. | Penalizes downside along the path and connects to employee concentration risk. λ changes class balance and requires a rationale. Forecast-based scoring requires a forecast path and careful uncertainty treatment. |
-
-A return-only research variant could use an adjusted-close return and cash benchmark under an explicit close-to-close assumption. An executable backtest requires separately defined fills, lot eligibility, basis, taxes, and treatment at the end of the test. Strategy, margin, penalty, and execution convention remain TBD.
-
-## Fair model evaluation
-
-Align classifiers and Kronos scores by ticker, decision timestamp, horizon and eligible outcome dates. Supply Kronos with only observed input bars and known future session timestamps. For strict zero-shot, freeze the forecast-to-score mapping before MRVL or GEV tuning. If mapping scores to event probabilities, evaluate the event on each sampled future path before averaging. Report a validation-calibrated mapping separately. Freeze all model choices before opening the test outcomes.
-
-Report accuracy, precision, recall, F1 and ROC-AUC on continuous scores where defined, per ticker and as a macro average. Compare cumulative return, Sharpe ratio, and maximum drawdown against immediate sell and buy-and-hold using the same executable timestamps, cash flows and holdings. For uncertainty, account for overlapping 20-session outcomes with time-blocked comparisons.
+Validation informed logistic regularization and checkpoint selection. The primary test used frozen settings and checkpoints, with exact validation-matched recovery of the prior logistic fit from the original training inputs. The [final results](final_results.md) document that recovery, the complete tables, and pretraining provenance limitations.

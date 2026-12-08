@@ -14,6 +14,7 @@ __pycache__/
 !/results/figures/.gitkeep
 /results/metrics/*
 !/results/metrics/.gitkeep
+/results/report/
 /results/predictions/*
 !/results/predictions/.gitkeep
 /checkpoints/*

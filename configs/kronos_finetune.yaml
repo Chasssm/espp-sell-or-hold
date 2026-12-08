@@ -1,0 +1,7 @@
+learning_rate: 1.0e-5
+batch_size: 16
+max_epochs: 10
+patience: 3
+seed: 42
+device: cuda
+checkpoint: checkpoints/phase6_kronos_mini.pt

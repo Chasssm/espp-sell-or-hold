@@ -7,12 +7,8 @@ data:
   start_date: '2020-01-01'
   end_date: '2026-12-01'  # Exclusive snapshot boundary.
   cache_dir: data/raw
-  listing_starts:
-    GEV: '2024-04-02'  # Exclude when-issued history from the research panel.
   tickers:
-    targets: [MRVL, GEV]
-    semiconductor_peers: [NVDA, AMD, AVGO, QCOM]
-    energy_industrial_peers: [ETN, PWR, NEE, VST]
+    targets: [MRVL]
 
 # All boundaries are inclusive starts except test_end, which is exclusive.
 split:
@@ -27,9 +23,9 @@ features:
   lookback_sessions: 60
 
 labels:
-  strategy: null
+  strategy: terminal_excess_return
   horizon_sessions: 20
-  parameters: null
+  threshold: 0.0
 
 models:
   primary: [immediate_sell, buy_and_hold, logistic_regression, mlp, cnn1d, kronos_mini_zero_shot, kronos_mini_fine_tuned]
@@ -45,12 +41,21 @@ models:
     forecast_to_score: null
 
 evaluation:
-  decision_threshold: null
+  decision_threshold: 0.5
+
+baselines:
+  regularization_c: [0.01, 0.1, 1.0, 10.0]
+
+neural_training:
+  learning_rate: 0.001
+  batch_size: 32
+  max_epochs: 50
+  patience: 10
 
 backtest:
-  execution_timing: null
+  execution_timing: next_open_or_horizon_close
   lot_policy: null
-  transaction_costs: null
-  tax_treatment: null
-  cash_return: null
+  transaction_costs: 0.0
+  tax_treatment: excluded
+  cash_return: 0.0
   risk_free_rate: null

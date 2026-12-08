@@ -1,72 +1,57 @@
-# Deep Learning-Based Sell-or-Hold Decision Support for Employee Stock Purchase Plans (ESPP): A Study of MRVL, GEV, and Cross-Stock Generalization
+# ESPP Sell-or-Hold Decision Support for Marvell Technology (MRVL)
 
-University of Toronto graduate Applied Deep Learning course project. We will study whether historical market data can support sell-or-hold decisions for an employee's ESPP position while controlling investment risk.
+University of Toronto graduate Applied Deep Learning course project. This MRVL-only study compares seven approaches to deciding whether to sell an existing ESPP lot at the next open or hold it for 20 trading sessions.
 
-## Project scope
+## Methodology
 
-- **Decision** — Evaluate whether daily market data can help employees decide whether to sell an eligible ESPP lot or keep holding it. Compare outcomes using the same execution, cash, and lot assumptions.
-- **Stocks** — MRVL and GEV are the primary case studies. The configurable peer panel includes NVDA, AMD, AVGO, and QCOM in semiconductors, and ETN, PWR, NEE, and VST in energy and industrials.
-- **Generalization** — Evaluate models within each target stock, across pooled stocks, and on held-out stocks. In held-out experiments, exclude the test ticker from model fitting, preprocessing fit, and validation.
-- **Comparisons** — Use immediate sell and buy-and-hold as strategy benchmarks. Planned models include logistic regression, a BenchStreet-inspired MLP and 1D-CNN trained from scratch, and Kronos-mini in zero-shot and fine-tuned modes. Kronos-small is optional.
+Daily Yahoo Finance observations were formed into 60-session windows. The chronological split yielded 1,159 training, 145 validation, and 294 test windows. Feature scaling was fitted on training windows only, and outcome windows crossing a split boundary were purged. HOLD means the dividend-aware terminal wealth from holding exceeds the wealth from selling at the next open. All models share the same evaluation dates and labels.
 
-## Experiment workflow
+The seven approaches are Immediate Sell, fixed-horizon Buy and Hold, Logistic Regression, an MLP, a 1D CNN, Kronos-mini zero-shot, and Kronos-mini fine-tuned. [Architectures, settings, data splits, and metrics](docs/experiment_design.md)
 
-1. **Configure and cache data.** Set ticker groups, date boundaries, and the random seed in [experiment.yaml](configs/experiment.yaml). Download daily OHLCV and corporate-action data with yfinance, validate the bars, and cache each request locally. Exclude GEV's pre-listing observations from the research panel.
-2. **Build causal inputs.** Construct each input window using data available by the decision-session close. Provisional defaults are 60 trading sessions of input, a 20-session outcome horizon, and seed 42.
-3. **Split and preprocess.** Use chronological training, validation, and test periods. Purge examples whose outcome windows cross a split boundary, fit preprocessing on eligible training windows only, and verify checkpoint cutoff evidence before fixing the primary test period.
-4. **Define the target and fit models.** Choose between the proposed terminal excess-return and drawdown-adjusted targets. Train the classifiers, evaluate pretrained Kronos zero-shot, and compare it with a fine-tuned version using the same forecast-to-score rule.
-5. **Evaluate and backtest.** Compare models on common eligible ticker-date pairs. Report accuracy, precision, recall, F1, and ROC-AUC, then compare cumulative return, Sharpe ratio, and maximum drawdown against the two strategy benchmarks.
+## Primary test results
 
-Data caching, causal windows, chronological splits, and leakage tests are implemented. The target definition, execution assumptions, model training, and backtesting remain pending. [Experiment design](docs/experiment_design.md)
+| Model | Accuracy | Precision | Recall | F1 | ROC-AUC | Mean excess return |
+|---|---:|---:|---:|---:|---:|---:|
+| Immediate Sell | 0.425 | 0.000 | 0.000 | 0.000 | 0.500 | 0.00% |
+| Buy and Hold | 0.575 | 0.575 | 1.000 | 0.730 | 0.500 | 8.18% |
+| Logistic Regression | 0.469 | 0.570 | 0.314 | 0.405 | 0.544 | 2.35% |
+| MLP | 0.592 | 0.635 | 0.680 | 0.657 | 0.536 | 8.38% |
+| 1D CNN | 0.585 | 0.885 | 0.320 | 0.470 | 0.627 | 3.22% |
+| Kronos-mini zero-shot | 0.452 | 0.547 | 0.278 | 0.369 | 0.466 | 2.04% |
+| Kronos-mini fine-tuned | 0.541 | 0.596 | 0.627 | 0.611 | 0.525 | 6.76% |
 
-## Local setup
+The CNN led test ROC-AUC. The MLP had the highest accuracy and mean excess return, with a 0.20 percentage-point return advantage over Buy and Hold in this period. Fine-tuning improved Kronos on test but weakened its validation ROC-AUC and mean excess return. Mean excess return is per decision relative to Immediate Sell. The windows overlap, and costs and taxes are excluded. [Complete validation results, findings, and limitations](docs/final_results.md)
 
-The lock files target Windows x64 and Python 3.12.5. From the repository root, create the local virtual environment if needed:
+## Environment
+
+The recorded run used Windows x64, Python 3.12.5, PyTorch 2.14.1+cu126, and an NVIDIA RTX 3070 Ti Laptop GPU. From the repository root in PowerShell:
 
 ```powershell
 python --version
 python -m venv .venv
-```
-
-### Windows with an NVIDIA GPU
-
-Check the driver with `nvidia-smi`. The GPU lock uses the PyTorch 2.14.1 wheel with the bundled CUDA 12.6 runtime. This configuration was verified on an RTX 3070 Ti Laptop GPU with NVIDIA driver 566.07 and requires no separate CUDA Toolkit. [Official PyTorch wheel instructions](https://pytorch.org/get-started/previous-versions/)
-
-```powershell
-nvidia-smi
 .\.venv\Scripts\python.exe -m pip install -r requirements-lock.txt
-.\.venv\Scripts\python.exe -c "import torch; print(torch.__version__, torch.version.cuda); assert torch.cuda.is_available(); print(torch.cuda.get_device_name(0))"
-```
-
-### Windows with CPU only
-
-```powershell
-.\.venv\Scripts\python.exe -m pip install -r requirements-cpu-lock.txt
-.\.venv\Scripts\python.exe -c "import torch; print(torch.__version__, torch.version.cuda); assert torch.version.cuda is None"
-```
-
-### Verify either setup
-
-```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements-kronos.txt
 .\.venv\Scripts\python.exe -m pip check
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
 ```
 
-On macOS or Linux, use a Python 3.12 virtual environment and install from `requirements.txt` with a PyTorch build for your platform.
+Use `requirements-cpu-lock.txt` for a CPU-only setup. The reported neural and Kronos run manifests select CUDA. The exact market snapshots, source assets, predictions, and checkpoint files are local artifacts excluded from Git.
 
+## Reproduction commands
 
-## Market data
+The following commands describe the historical run in order, from the repository root. The market-data command reuses an existing snapshot. A new vendor download can differ from the recorded hash. The baseline and fine-tuning commands perform training and can replace their corresponding local outputs.
 
-Run from the repository root to cache the configured daily snapshots and print availability.
+```powershell
+.\.venv\Scripts\python.exe -m scripts.market_data
+.\.venv\Scripts\python.exe -m scripts.run_baselines --config configs/experiment.yaml
+.\.venv\Scripts\python.exe -m scripts.run_baselines --with-neural
+.\.venv\Scripts\python.exe -m scripts.fetch_kronos
+.\.venv\Scripts\python.exe -m scripts.run_kronos
+.\.venv\Scripts\python.exe -m scripts.run_kronos --fine-tune configs/kronos_finetune.yaml
+.\.venv\Scripts\python.exe -m scripts.run_final_test
+.\.venv\Scripts\python.exe -m scripts.complete_logistic_test
+```
 
-    .\.venv\Scripts\python.exe -m scripts.market_data
+With the original Phase 3–6 artifacts available, the final-test command scores the six directly available frozen models. The completion command reconstructs only the original fixed logistic fit, verifies exact validation agreement, saves its coefficients and scaler, and adds its results to the final charts and tables. [Reconstruction and artifact index](docs/final_results.md#logistic-regression-reconstruction)
 
-Use --refresh to replace snapshots deliberately. Tickers, dates, and feature windows are set in configs/experiment.yaml.
-
-## Project layout
-
-- `configs/` holds the experiment template.
-- `src/` holds the data, feature, model, training, evaluation, backtesting, and utility interfaces.
-- `notebooks/`, `scripts/`, and `tests/` hold exploration, command-line entry points, and tests.
-- `data/`, `results/`, and `checkpoints/` hold local experiment artifacts.
-- `docs/` holds the [experimental design](docs/experiment_design.md) and [literature review](docs/literature_review.md).
+The canonical outputs remain under `results/metrics/`, `results/predictions/`, and `results/figures/`. The curated local report bundle is under `results/report/`.
