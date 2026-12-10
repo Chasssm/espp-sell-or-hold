@@ -83,3 +83,20 @@ class DataLeakageTests(unittest.TestCase):
         self.assertTrue(panel["GEV"].loc[full.index[12]].isna().all())
         _, rows = build_windows("GEV", panel["GEV"], FEATURES, 2)
         self.assertFalse(rows.decision_time.isin(full.index[10:15]).any())
+
+    def test_relative_volume_is_causal_opt_in_and_drops_zero_volume(self):
+        original = bars()
+        original["volume"] = np.arange(100, 140)
+        volume_features = {**FEATURES, "names": [*FEATURES["names"], "relative_volume"]}
+        self.assertNotIn("relative_volume", build_features(original, FEATURES).columns)
+        changed = original.copy()
+        cutoff = original.index[12]
+        changed.loc[changed.index > cutoff, "volume"] *= 7
+        pd.testing.assert_frame_equal(
+            build_features(original, volume_features).loc[:cutoff],
+            build_features(changed, volume_features).loc[:cutoff],
+        )
+        zero = original.copy()
+        zero.loc[zero.index[20], "volume"] = 0
+        _, rows = build_windows("MRVL", zero, volume_features, 2)
+        self.assertFalse(rows.decision_time.isin(zero.index[20:23]).any())
