@@ -11,12 +11,18 @@ def build_features(bars: pd.DataFrame, config: dict) -> pd.DataFrame:
         raise ValueError("rolling_sessions must be an integer of at least two.")
     close = bars["adj_close"]
     returns = close.pct_change(fill_method=None)
+    volume = bars["volume"]
+    # Opt-in feature: computed for every config but used only when listed in names.
+    # Zero volume gives a non-finite value, and build_windows drops such windows.
+    with np.errstate(divide="ignore"):
+        relative_volume = np.log(volume / volume.rolling(period).mean())
     available = pd.DataFrame({
         "return_1d": returns,
         "close_to_mean": close / close.rolling(period).mean() - 1,
         "return_volatility": returns.rolling(period).std(),
         "intraday_range": (bars["high"] - bars["low"]) / bars["close"],
         "open_to_close": bars["close"] / bars["open"] - 1,
+        "relative_volume": relative_volume,
     }, index=bars.index)
     names = config["names"]
     if not names or len(set(names)) != len(names):
