@@ -3,6 +3,8 @@
 import numpy as np
 import pandas as pd
 
+from src.features.technical import TECHNICAL_FEATURES
+
 
 def build_features(bars: pd.DataFrame, config: dict) -> pd.DataFrame:
     """Compute scale-free features available after the session close."""
@@ -27,6 +29,13 @@ def build_features(bars: pd.DataFrame, config: dict) -> pd.DataFrame:
     names = config["names"]
     if not names or len(set(names)) != len(names):
         raise ValueError("Select a nonempty list of unique features.")
+    unknown = set(names) - set(available) - set(TECHNICAL_FEATURES)
+    if unknown:
+        raise ValueError(f"Unknown features: {sorted(unknown)}")
+    # Opt-in technical indicators are computed only when listed in names.
+    for name in names:
+        if name in TECHNICAL_FEATURES:
+            available[name] = TECHNICAL_FEATURES[name](bars)
     return available.loc[:, names]
 
 
