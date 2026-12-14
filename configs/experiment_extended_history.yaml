@@ -48,6 +48,16 @@ models:
 
 evaluation:
   decision_threshold: 0.5
+  # The CNN holds when its HOLD probability is at or above the median of its own scores on
+  # the previous 120 decision dates (features only, no outcomes). With the fixed cutoff it
+  # held almost every window, because its score level drifts with the HOLD rate of its
+  # training years. In walk-forward validation (7 half-year folds) the rule raised its mean
+  # excess return from about -0.1% to +0.8%. It did not help the MLP, which keeps the cutoff.
+  # The published results in results/ predate this rule and used 0.5 for every model.
+  # Set models: [] to reproduce them.
+  trailing_median:
+    models: [cnn1d]
+    sessions: 120
 
 baselines:
   regularization_c: [0.01, 0.1, 1.0, 10.0]

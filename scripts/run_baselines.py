@@ -131,8 +131,10 @@ def run(config: dict, output: Path, checkpoints: Path | None = None) -> None:
     evaluation = config["evaluation"]
     threshold = evaluation["decision_threshold"]
     trailing = trailing_median_models(evaluation)
-    if not trailing <= {"mlp", "cnn1d"} or (trailing and checkpoints is None):
-        raise ValueError("The trailing-median rule applies only to the neural models (run with --with-neural).")
+    if not trailing <= {"mlp", "cnn1d"}:
+        raise ValueError("The trailing-median rule applies only to the neural models.")
+    if checkpoints is None:
+        trailing = set()  # Without --with-neural there are no neural models to apply it to.
     for setting, fitting_tickers, scored_tickers in settings:
         splits = pooled if fitting_tickers == tickers else prepare_splits(
             histories, config, train_tickers=fitting_tickers,
