@@ -1,0 +1,63 @@
+# Technical-indicator variant of experiment.yaml for the same chronological split.
+# It adds the six standard indicators in src/features/technical.py to the five base
+# features and starts the price history earlier so the long indicators are warmed up.
+# Everything else matches experiment.yaml. Kronos is not part of this variant.
+seed: 42
+device: auto
+data:
+  source: yfinance
+  interval: 1d
+  # Bars before split.train_start only warm up indicators; no window before train_start is
+  # used. The 200-session average and 252-session range need about 1.3 years of history
+  # before the first 60-session window, and the optional Futu indicators need about 2.6.
+  start_date: '2010-01-01'
+  end_date: '2026-12-01'  # Exclusive snapshot boundary.
+  cache_dir: data/raw
+  tickers:
+    targets: [MRVL]
+
+# All boundaries are inclusive starts except test_end, which is exclusive. Training starts
+# at the first decision of the original experiment.yaml run, so both runs train, validate,
+# and test on the same 1,159, 145, and 294 windows and only the features differ.
+split:
+  train_start: '2020-04-27'
+  validation_start: '2025-01-01'
+  test_start: '2025-09-01'
+  test_end: '2026-12-01'
+
+features:
+  # Five base features, then close_to_ma_50, close_to_ma_200, range_position_252, atr_14,
+  # rsi_14, and ppo_12_26 (MACD divided by price). The optional Futu indicators are
+  # futu_big_money, futu_avar51, futu_mm, and futu_retail.
+  names: [return_1d, close_to_mean, return_volatility, intraday_range, open_to_close,
+          close_to_ma_50, close_to_ma_200, range_position_252, atr_14, rsi_14, ppo_12_26]
+  rolling_sessions: 20
+  lookback_sessions: 60
+
+labels:
+  strategy: terminal_excess_return
+  horizon_sessions: 20
+  threshold: 0.0
+
+models:
+  primary: [immediate_sell, buy_and_hold, logistic_regression, mlp, cnn1d]
+
+evaluation:
+  decision_threshold: 0.5
+
+baselines:
+  regularization_c: [0.01, 0.1, 1.0, 10.0]
+
+neural_training:
+  learning_rate: 0.001
+  batch_size: 32
+  max_epochs: 50
+  patience: 10
+
+backtest:
+  execution_timing: next_open_or_horizon_close
+  lot_policy: null
+  transaction_costs: 0.0
+  tax_treatment: excluded
+  cash_return: 0.0
+  risk_free_rate: null
