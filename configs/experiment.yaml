@@ -9,6 +9,10 @@ data:
   cache_dir: data/raw
   tickers:
     targets: [MRVL]
+  # Exact bytes of the snapshot behind the reported results (see results/metrics/phase4_manifest.yaml).
+  # Loading a snapshot with a different digest stops with an error.
+  snapshot_sha256:
+    MRVL: e617dda26b07c5bb040ca7264ae6412bf16151064fa7c5368e4fe99e1b23cd8b
 
 # All boundaries are inclusive starts except test_end, which is exclusive.
 split:

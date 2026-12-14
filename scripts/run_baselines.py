@@ -11,7 +11,7 @@ import numpy as np
 import pandas as pd
 import yaml
 
-from src.data.interfaces import load_ohlcv
+from src.data.interfaces import load_ohlcv, snapshot_paths
 from src.evaluation.interfaces import classification_metrics
 from src.features.interfaces import prepare_splits
 from src.models.baselines import ConstantDecision, select_logistic
@@ -101,8 +101,7 @@ def run(config: dict, output: Path, checkpoints: Path | None = None) -> None:
     for directory in ("metrics", "predictions", "figures"):
         (output / directory).mkdir(parents=True, exist_ok=True)
     training_details = {}
-    cache = Path(data["cache_dir"])
-    snapshots = [cache / f"v1_{ticker}_{data['start_date']}_{data['end_date']}.csv" for ticker in sorted(tickers)]
+    snapshots = [path for _, path in sorted(snapshot_paths(data).items())]  # tickers and context series
     missing = [str(path) for path in snapshots if not path.is_file()]
     if missing:
         raise FileNotFoundError(f"Missing cached snapshots. Run scripts.market_data first: {missing}")
