@@ -38,3 +38,6 @@ secrets.toml
 *.pfx
 id_rsa
 id_ed25519
+
+# Local ablation runs
+/results/local/

@@ -3,6 +3,8 @@
 import numpy as np
 import pandas as pd
 
+from src.features.technical import TECHNICAL_FEATURES
+
 
 def build_features(bars: pd.DataFrame, config: dict) -> pd.DataFrame:
     """Compute scale-free features available after the session close."""
@@ -11,12 +13,18 @@ def build_features(bars: pd.DataFrame, config: dict) -> pd.DataFrame:
         raise ValueError("rolling_sessions must be an integer of at least two.")
     close = bars["adj_close"]
     returns = close.pct_change(fill_method=None)
+    volume = bars["volume"]
+    # Opt-in feature: computed for every config but used only when listed in names.
+    # Zero volume gives a non-finite value, and build_windows drops such windows.
+    with np.errstate(divide="ignore"):
+        relative_volume = np.log(volume / volume.rolling(period).mean())
     available = pd.DataFrame({
         "return_1d": returns,
         "close_to_mean": close / close.rolling(period).mean() - 1,
         "return_volatility": returns.rolling(period).std(),
         "intraday_range": (bars["high"] - bars["low"]) / bars["close"],
         "open_to_close": bars["close"] / bars["open"] - 1,
+        "relative_volume": relative_volume,
     }, index=bars.index)
     if "vix_close" in bars:
         # Opt-in market fear level; needs data.context.vix (see load_ohlcv).
@@ -26,6 +34,13 @@ def build_features(bars: pd.DataFrame, config: dict) -> pd.DataFrame:
         raise ValueError("Select a nonempty list of unique features.")
     if "log_vix" in names and "log_vix" not in available:
         raise KeyError("log_vix needs a vix_close column; set data.context.vix to ^VIX.")
+    unknown = set(names) - set(available) - set(TECHNICAL_FEATURES)
+    if unknown:
+        raise ValueError(f"Unknown features: {sorted(unknown)}")
+    # Opt-in technical indicators are computed only when listed in names.
+    for name in names:
+        if name in TECHNICAL_FEATURES:
+            available[name] = TECHNICAL_FEATURES[name](bars)
     return available.loc[:, names]
 
 

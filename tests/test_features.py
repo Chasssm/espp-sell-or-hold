@@ -49,7 +49,7 @@ class FeatureFormulaTests(unittest.TestCase):
     def test_features_follow_configured_names_and_order(self):
         selected = build_features(bars(), {**CONFIG, "names": ["open_to_close", "return_1d"]})
         self.assertEqual(selected.columns.tolist(), ["open_to_close", "return_1d"])
-        with self.assertRaises(KeyError):
+        with self.assertRaisesRegex(ValueError, "Unknown features"):
             build_features(bars(), {**CONFIG, "names": ["not_a_feature"]})
 
     def test_window_holds_the_last_lookback_rows_ending_at_decision(self):
