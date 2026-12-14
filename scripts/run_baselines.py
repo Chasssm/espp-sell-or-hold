@@ -12,8 +12,10 @@ import pandas as pd
 import yaml
 
 from src.data.interfaces import load_ohlcv, snapshot_paths
-from src.evaluation.interfaces import classification_metrics
+from src.evaluation.decision_rules import decide, trailing_median_models
+from src.evaluation.interfaces import classification_metrics, decision_metrics
 from src.features.interfaces import prepare_splits
+from src.features.windows import build_windows
 from src.models.baselines import ConstantDecision, select_logistic
 
 
@@ -126,7 +128,11 @@ def run(config: dict, output: Path, checkpoints: Path | None = None) -> None:
         settings.append(("pooled", tickers, targets))
         settings.extend(("held_out", tickers - {ticker}, [ticker]) for ticker in targets)
     metrics, predictions = [], []
-    threshold = config["evaluation"]["decision_threshold"]
+    evaluation = config["evaluation"]
+    threshold = evaluation["decision_threshold"]
+    trailing = trailing_median_models(evaluation)
+    if not trailing <= {"mlp", "cnn1d"} or (trailing and checkpoints is None):
+        raise ValueError("The trailing-median rule applies only to the neural models (run with --with-neural).")
     for setting, fitting_tickers, scored_tickers in settings:
         splits = pooled if fitting_tickers == tickers else prepare_splits(
             histories, config, train_tickers=fitting_tickers,
@@ -155,14 +161,25 @@ def run(config: dict, output: Path, checkpoints: Path | None = None) -> None:
             rows = val.loc[mask].reset_index(drop=True)
             if rows.empty:
                 raise ValueError(f"No validation windows for {setting} {ticker}.")
+            if trailing:
+                # Every earlier window of this ticker, scaled like the training windows.
+                ref_x, ref_rows = build_windows(
+                    ticker, histories[ticker], config["features"], config["labels"]["horizon_sessions"],
+                )
+                ref_x = pooled_scaler.transform(ref_x.reshape(-1, ref_x.shape[-1])).reshape(ref_x.shape)
             for name, model in models.items():
                 score = pd.Series(model.predict_scores(val_x[mask]), index=rows.index)
-                predicted = score.ge(threshold).astype(int)
+                reference = (
+                    pd.Series(model.predict_scores(ref_x), index=pd.DatetimeIndex(ref_rows.decision_time))
+                    if name in trailing else None
+                )
+                predicted = decide(name, score, rows.decision_time, evaluation, reference)
                 excess = np.where(predicted.eq(1), rows.excess_return, 0.0)
                 metrics.append({
                     "setting": setting, "ticker": ticker, "model": name, "samples": len(rows),
                     "selected_c": chosen_c if name == "logistic_regression" else None,
-                    **classification_metrics(rows.label, score, threshold),
+                    **(decision_metrics(rows.label, predicted, score) if name in trailing
+                       else classification_metrics(rows.label, score, threshold)),
                     "mean_excess_return": excess.mean(),
                 })
                 predictions.append(rows.assign(
