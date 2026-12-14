@@ -22,6 +22,10 @@ The seven approaches are Immediate Sell, fixed-horizon Buy and Hold, Logistic Re
 
 The CNN led test ROC-AUC. The MLP had the highest accuracy and mean excess return, with a 0.20 percentage-point return advantage over Buy and Hold in this period. Fine-tuning improved Kronos on test but weakened its validation ROC-AUC and mean excess return. Mean excess return is per decision relative to Immediate Sell. The windows overlap, and costs and taxes are excluded. [Complete validation results, findings, and limitations](docs/final_results.md)
 
+## Optional technical indicators
+
+Logistic Regression, the MLP, and the 1D CNN can also take technical indicators as extra inputs: RSI, MACD, 50- and 200-day moving-average distances, average true range, one-year range position, and four Futu-style chart indicators. `configs/experiment_ta.yaml` adds the six standard indicators to the five base features on the same training, validation, and test windows. The primary results above use the five base features only. [Indicators, settings, and how to run them](docs/technical_indicators.md)
+
 ## Environment
 
 The recorded run used Windows x64, Python 3.12.5, PyTorch 2.14.1+cu126, and an NVIDIA RTX 3070 Ti Laptop GPU. From the repository root in PowerShell:
