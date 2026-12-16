@@ -26,9 +26,14 @@ def build_features(bars: pd.DataFrame, config: dict) -> pd.DataFrame:
         "open_to_close": bars["close"] / bars["open"] - 1,
         "relative_volume": relative_volume,
     }, index=bars.index)
+    if "vix_close" in bars:
+        # Opt-in market fear level; needs data.context.vix (see load_ohlcv).
+        available["log_vix"] = np.log(bars["vix_close"])
     names = config["names"]
     if not names or len(set(names)) != len(names):
         raise ValueError("Select a nonempty list of unique features.")
+    if "log_vix" in names and "log_vix" not in available:
+        raise KeyError("log_vix needs a vix_close column; set data.context.vix to ^VIX.")
     unknown = set(names) - set(available) - set(TECHNICAL_FEATURES)
     if unknown:
         raise ValueError(f"Unknown features: {sorted(unknown)}")

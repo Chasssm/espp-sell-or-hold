@@ -1,7 +1,10 @@
 """Download and cache validated daily bars by ticker and request range."""
 
 from collections.abc import Callable
-from datetime import date
+from datetime import date, datetime, timezone
+from hashlib import sha256
+from importlib.metadata import PackageNotFoundError, version
+import json
 from pathlib import Path
 import re
 from tempfile import NamedTemporaryFile
@@ -54,17 +57,37 @@ def _yahoo_history(ticker: str, start: str, end: str) -> pd.DataFrame:
     )
 
 
+def snapshot_sha256(path: Path) -> str:
+    """Return the SHA-256 digest of a snapshot file's exact bytes."""
+    return sha256(Path(path).read_bytes()).hexdigest()
+
+
+def _check_snapshot(path: Path, ticker: str, expected: str | None) -> str:
+    """Return the file digest, raising if it differs from the configured digest."""
+    digest = snapshot_sha256(path)
+    if expected is not None and digest != expected.strip().lower():
+        raise ValueError(
+            f"{ticker} snapshot {path.name} has SHA-256 {digest}, but the config expects {expected}. "
+            "The provider may have revised its history. Use the shared snapshot file for this run, "
+            "or update data.snapshot_sha256 deliberately for a new experiment."
+        )
+    return digest
+
+
 def load_daily_bars(
     ticker: str, start: str, end: str, cache_dir: Path, *, refresh: bool = False,
+    expected_sha256: str | None = None,
     fetch: Callable[[str, str, str], pd.DataFrame] = _yahoo_history,
 ) -> pd.DataFrame:
-    """Return daily bars for [start, end), reusing the exact request snapshot."""
+    """Return daily bars for [start, end), reusing and optionally verifying the exact snapshot."""
     ticker = ticker.strip().upper()
     start, end = date.fromisoformat(start).isoformat(), date.fromisoformat(end).isoformat()
     if not re.fullmatch(r"[A-Z0-9^][A-Z0-9.^=\-]{0,31}", ticker) or start >= end:
         raise ValueError("Invalid ticker or date range.")
     cache = Path(cache_dir) / f"v1_{ticker}_{start}_{end}.csv"
     cached = cache.is_file() and not refresh
+    if cached:
+        _check_snapshot(cache, ticker, expected_sha256)
     source = pd.read_csv(cache, index_col="session", parse_dates=["session"]) if cached else fetch(ticker, start, end)
     bars = validate_bars(source)
     if bars.index[0] < pd.Timestamp(start) or bars.index[-1] >= pd.Timestamp(end):
@@ -74,11 +97,36 @@ def load_daily_bars(
         with NamedTemporaryFile(mode="w", encoding="utf-8", newline="", dir=cache.parent, delete=False) as handle:
             temporary = Path(handle.name)
         try:
-            bars.to_csv(temporary)
+            # A fixed line ending keeps the digest identical across operating systems.
+            bars.to_csv(temporary, lineterminator="\n")
+            # A download that contradicts the configured digest never replaces the cache.
+            digest = _check_snapshot(temporary, ticker, expected_sha256)
             temporary.replace(cache)
         finally:
             temporary.unlink(missing_ok=True)
+        _write_provenance(cache, ticker, start, end, digest, len(bars), fetch)
     return bars
+
+
+def _write_provenance(
+    cache: Path, ticker: str, start: str, end: str, digest: str, rows: int, fetch: Callable,
+) -> None:
+    """Record when and how a snapshot was downloaded, next to the snapshot."""
+    if fetch is _yahoo_history:
+        source = "yfinance"
+        try:
+            source_version = version("yfinance")
+        except PackageNotFoundError:
+            source_version = None
+    else:
+        source, source_version = getattr(fetch, "__name__", "custom"), None
+    record = {
+        "ticker": ticker, "start": start, "end_exclusive": end, "rows": rows,
+        "source": source, "source_version": source_version,
+        "downloaded_at_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "snapshot": cache.name, "sha256": digest,
+    }
+    cache.with_suffix(".provenance.json").write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
 
 
 def align_sessions(

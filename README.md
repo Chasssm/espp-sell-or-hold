@@ -20,6 +20,8 @@ The seven approaches are Immediate Sell, fixed-horizon Buy and Hold, Logistic Re
 | Kronos-mini zero-shot | 0.452 | 0.547 | 0.278 | 0.369 | 0.466 | 2.04% |
 | Kronos-mini fine-tuned | 0.541 | 0.596 | 0.627 | 0.611 | 0.525 | 6.76% |
 
+These results used a fixed 0.5 HOLD-probability cutoff for every local model. The CNN now uses a trailing-median decision rule by default (see below); its test results under that rule have not been run yet.
+
 The CNN led test ROC-AUC. The MLP had the highest accuracy and mean excess return, with a 0.20 percentage-point return advantage over Buy and Hold in this period. Fine-tuning improved Kronos on test but weakened its validation ROC-AUC and mean excess return. Mean excess return is per decision relative to Immediate Sell. The windows overlap, and costs and taxes are excluded. [Complete validation results, findings, and limitations](docs/final_results.md)
 
 ## Optional technical indicators
@@ -57,5 +59,11 @@ The following commands describe the historical run in order, from the repository
 ```
 
 With the original Phase 3–6 artifacts available, the final-test command scores the six directly available frozen models. The completion command reconstructs only the original fixed logistic fit, verifies exact validation agreement, saves its coefficients and scaler, and adds its results to the final charts and tables. [Reconstruction and artifact index](docs/final_results.md#logistic-regression-reconstruction)
+
+`configs/experiment.yaml` records the SHA-256 digest of the shared MRVL snapshot. Loading a snapshot with a different digest stops with an error instead of silently producing different numbers, and every new download writes a `.provenance.json` record (download time, yfinance version, digest) beside the CSV. `configs/experiment_extended_history.yaml` downloads from June 2019 so the rolling features are warmed up by the first 2020 session. Its training split then starts on 2020-01-02 instead of 2020-04-27 and includes the February–March 2020 crash.
+
+`configs/experiment_vix.yaml` is an opt-in variant of the extended-history config that adds `log_vix`, the log of the CBOE Volatility Index close, as a sixth feature. `data.context` loads `^VIX` with its own snapshot digest and joins its close to MRVL by session date (a missing session takes the last earlier close); it is never a training ticker. In walk-forward validation over seven half-year folds, `log_vix` raised ROC-AUC for both networks and roughly halved the average worst loss, but lowered mean excess return because the models held less often, so it is a risk-versus-return option rather than the default. Download its data with `python -m scripts.market_data --config configs/experiment_vix.yaml`.
+
+**CNN decision rule.** With the fixed 0.5 cutoff, the CNN held almost every window because its score level drifts with the HOLD rate of its training years. All configs therefore set `evaluation.trailing_median` for `cnn1d`: it holds when its HOLD probability is at or above the median of its own scores on the previous 120 decision dates. Those scores need features but no outcomes, so the rule uses no future information. `scripts.run_baselines` and `scripts.run_final_test` both read the rule from the configuration, so validation and test use the same rule; the other models keep the fixed cutoff. In walk-forward validation it raised the CNN's mean excess return from about −0.1% to +0.8% (better in 5 of 7 folds, single seed and 5-seed average alike) and did not help the MLP. The published results in `results/` predate the rule; their frozen configuration in `results/metrics/phase4_manifest.yaml` has no `trailing_median` entry, so `scripts.run_final_test` still reproduces them with the fixed cutoff. To rerun the original setup from a config, set `trailing_median.models: []`.
 
 The canonical outputs remain under `results/metrics/`, `results/predictions/`, and `results/figures/`. The curated local report bundle is under `results/report/`.

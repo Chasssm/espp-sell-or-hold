@@ -12,6 +12,10 @@ The final study uses Marvell Technology (NASDAQ: MRVL) only. It uses a frozen Ya
 
 The first and last eligible test decisions were September 2, 2025 and October 30, 2026. The final outcome ended November 30, 2026. Models shared the same decision dates and realized labels within each evaluation split. Training-only scaling and split-boundary purging kept supervised outcomes out of earlier partitions. Kronos received future session dates and historical prices through the decision close.
 
+## Decision rule used for these results
+
+Every local model in the tables below used a fixed 0.5 HOLD-probability cutoff. The CNN's trailing-median rule, now the default in all configs, was chosen afterwards with walk-forward validation on the training and validation periods only; its test results have not been run yet and will be reported separately, as a second look at the test set.
+
 ## Complete validation results
 
 | Model | Accuracy | Precision | Recall | F1 | ROC-AUC | Mean excess return |

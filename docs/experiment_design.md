@@ -22,7 +22,7 @@ Let `t` denote the decision session and `d(s)` the cash dividend entitlement at 
 
 The already-owned lot receives the execution-session ex-date dividend under both actions. Execution uses Yahoo's split-normalized prices, and cash interest, transaction costs, and taxes are zero. [Yahoo adjustment methodology](https://help.yahoo.com/kb/SLN28256.html)
 
-We report accuracy, precision, recall, F1, and ROC-AUC, with HOLD positive. Undefined precision, recall, and F1 are recorded as zero. Single-class ROC-AUC is unavailable. Local classifiers use a HOLD probability threshold of 0.5. Kronos uses its raw return score for ROC-AUC and predicts HOLD for a strictly positive score. Mean excess return averages realized (D) for HOLD decisions and zero for SELL decisions across all windows.
+We report accuracy, precision, recall, F1, and ROC-AUC, with HOLD positive. Undefined precision, recall, and F1 are recorded as zero. Single-class ROC-AUC is unavailable. Local classifiers use a HOLD probability threshold of 0.5, except that the CNN holds when its HOLD probability is at or above the median of its own scores on the previous 120 decision dates (`evaluation.trailing_median`). The results in [Final results](final_results.md) predate that rule and used 0.5 for the CNN as well. Kronos uses its raw return score for ROC-AUC and predicts HOLD for a strictly positive score. Mean excess return averages realized (D) for HOLD decisions and zero for SELL decisions across all windows.
 
 ## Model specifications
 

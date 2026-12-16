@@ -16,6 +16,7 @@ from scripts.fetch_kronos import asset_paths
 from scripts.run_kronos import forecast_paths
 from src.data.interfaces import load_ohlcv
 from src.data.splits import split_examples
+from src.evaluation.decision_rules import decide, trailing_median_models
 from src.evaluation.interfaces import decision_metrics
 from src.features.interfaces import build_labels
 from src.features.windows import build_windows
@@ -53,9 +54,16 @@ def test_windows(bars, config):
     return x, rows
 
 
-def score_neural(x, config, manifest, device):
-    """Restore saved model weights and apply each saved training scaler."""
-    scores, hashes = {}, {}
+def score_neural(x, config, manifest, device, bars):
+    """Restore saved model weights and apply each saved training scaler.
+
+    For models that use the trailing-median rule, also score every window of the history
+    (features only) so each test decision can be compared with the model's earlier scores.
+    """
+    scores, references, hashes = {}, {}, {}
+    trailing = trailing_median_models(config["evaluation"])
+    if trailing:
+        ref_x, ref_rows = build_windows("MRVL", bars, config["features"], config["labels"]["horizon_sessions"])
     for name, constructor in (("mlp", MLP), ("cnn1d", CNN1D)):
         record = manifest["models"][name]
         path = Path(record["checkpoint"])
@@ -68,8 +76,11 @@ def score_neural(x, config, manifest, device):
         model.load_state_dict(saved["model_state_dict"])
         standardized = (x - saved["scaler_mean"].numpy()) / saved["scaler_scale"].numpy()
         scores[name] = model.to(device).predict_scores(standardized)
+        if name in trailing:
+            ref = (ref_x - saved["scaler_mean"].numpy()) / saved["scaler_scale"].numpy()
+            references[name] = pd.Series(model.predict_scores(ref), index=pd.DatetimeIndex(ref_rows.decision_time))
         hashes[str(path)] = sha256(path.read_bytes()).hexdigest()
-    return scores, hashes
+    return scores, references, hashes
 
 
 def score_kronos(bars, rows, config, manifest):
@@ -161,12 +172,11 @@ def main():
     verify_hashes({phase6["training"]["checkpoint"]: phase6["fine_tuned_checkpoint_sha256"]})
     bars = load_ohlcv(config["data"])["MRVL"]
     x, rows = test_windows(bars, config)
-    threshold = config["evaluation"]["decision_threshold"]
     scores = {
         "immediate_sell": ConstantDecision(False).predict_scores(x),
         "buy_and_hold": ConstantDecision(True).predict_scores(x),
     }
-    neural, checkpoint_hashes = score_neural(x, config, phase4, phase4["device"])
+    neural, references, checkpoint_hashes = score_neural(x, config, phase4, phase4["device"], bars)
     scores.update(neural)
     scores.update(score_kronos(bars, rows, config, phase6))
 
@@ -177,7 +187,8 @@ def main():
             results.append({"model": name, "samples": 0, "status": "fitted coefficients were not saved"})
             continue
         score = pd.Series(scores[name], index=rows.index)
-        actions = (score.gt(0) if name.startswith("kronos_") else score.ge(threshold)).astype(int)
+        actions = (score.gt(0).astype(int) if name.startswith("kronos_") else
+                   decide(name, score, rows.decision_time, config["evaluation"], references.get(name)))
         excess = rows.excess_return.where(actions.eq(1), 0.0)
         results.append({"model": name, "samples": len(rows), "status": "evaluated",
                         **decision_metrics(rows.label, actions, score), "mean_excess_return": excess.mean()})
