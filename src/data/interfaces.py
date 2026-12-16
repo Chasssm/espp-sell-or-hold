@@ -8,10 +8,18 @@ from src.data.market import align_sessions, load_daily_bars
 from src.data.splits import split_examples as split_examples
 
 
+def _require_text(symbols) -> None:
+    """Reject symbols YAML parsed as something else, such as an unquoted ON (read as True)."""
+    wrong = [symbol for symbol in symbols if not isinstance(symbol, str)]
+    if wrong:
+        raise ValueError(f"Ticker symbols must be text; quote them in the YAML (for example 'ON'): {wrong}")
+
+
 def snapshot_paths(config: dict) -> dict[str, Path]:
     """Return the cache file of every configured ticker and context series, keyed by symbol."""
     symbols = [ticker for group in config["tickers"].values() for ticker in group]
     symbols += list(config.get("context", {}).values())
+    _require_text([*symbols, *config.get("snapshot_sha256", {})])
     return {
         symbol.strip().upper(): Path(config["cache_dir"]) / f"v1_{symbol.strip().upper()}_{config['start_date']}_{config['end_date']}.csv"
         for symbol in symbols
@@ -28,6 +36,8 @@ def load_ohlcv(config: dict, *, refresh: bool = False, sessions: pd.DatetimeInde
     """
     if config["source"] != "yfinance" or config["interval"] != "1d":
         raise ValueError("This pipeline expects daily yfinance bars.")
+    _require_text([*(t for group in config["tickers"].values() for t in group),
+                   *config.get("context", {}).values(), *config.get("snapshot_sha256", {})])
     tickers = [ticker.strip().upper() for group in config["tickers"].values() for ticker in group]
     if not tickers or len(tickers) != len(set(tickers)):
         raise ValueError("Configure at least one ticker and list each ticker only once.")

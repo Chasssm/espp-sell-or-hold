@@ -6,7 +6,7 @@ import numpy as np
 import torch
 
 from src.models.neural import CNN1D, MLP
-from src.training.neural import fit_classifier
+from src.training.neural import early_stopping_tickers, fit_classifier
 
 
 class NeuralTests(unittest.TestCase):
@@ -34,3 +34,11 @@ class NeuralTests(unittest.TestCase):
         scores = model.predict_scores(windows)
         self.assertEqual(scores.shape, (4,))
         self.assertTrue(np.all((scores >= 0) & (scores <= 1)))
+
+    def test_early_stopping_uses_scored_tickers_unless_held_out(self):
+        peers = {"AMD", "NVDA"}
+        self.assertEqual(early_stopping_tickers({"MRVL"}, {"MRVL"}), {"MRVL"})
+        self.assertEqual(early_stopping_tickers({"MRVL"} | peers, {"MRVL"}), {"MRVL"})
+        self.assertEqual(early_stopping_tickers(peers, {"MRVL"}), peers)
+        with self.assertRaises(ValueError):
+            early_stopping_tickers(set(), {"MRVL"})

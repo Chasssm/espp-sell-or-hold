@@ -6,8 +6,9 @@ from tempfile import TemporaryDirectory
 import unittest
 
 import pandas as pd
+import yaml
 
-from src.data.interfaces import load_ohlcv
+from src.data.interfaces import load_ohlcv, snapshot_paths
 from src.data.market import load_daily_bars, snapshot_sha256, validate_bars
 
 
@@ -78,6 +79,16 @@ class MarketDataTests(unittest.TestCase):
                 load_daily_bars("MRVL", "2024-01-01", "2024-02-01", Path(directory),
                                 expected_sha256="0" * 64, fetch=fetch)
             self.assertEqual(list(Path(directory).iterdir()), [])
+
+
+    def test_unquoted_yaml_ticker_is_rejected_with_a_clear_error(self):
+        config = yaml.safe_load("tickers: {targets: [MRVL], peers: [ON]}\ncache_dir: data/raw\n"
+                                "start_date: '2019-06-01'\nend_date: '2026-12-01'\n")
+        self.assertIs(config["tickers"]["peers"][0], True)
+        with self.assertRaisesRegex(ValueError, "quote them"):
+            snapshot_paths(config)
+        with self.assertRaisesRegex(ValueError, "quote them"):
+            load_ohlcv({**config, "source": "yfinance", "interval": "1d"})
 
 
 class ContextSeriesTests(unittest.TestCase):

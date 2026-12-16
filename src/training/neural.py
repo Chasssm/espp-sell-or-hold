@@ -10,6 +10,19 @@ from torch.utils.data import DataLoader, TensorDataset
 from src.models.neural import WindowClassifier
 
 
+def early_stopping_tickers(fitting: set[str], scored: set[str]) -> set[str]:
+    """Choose whose validation windows decide early stopping.
+
+    When the model is fitted on the scored tickers too (MRVL alone, or MRVL pooled with
+    peers), stop on the scored tickers so the stopping epoch suits the stock being
+    evaluated. A held-out run fits no scored ticker, so it stops on the fitted tickers and
+    the held-out stock stays out of every training choice.
+    """
+    if not fitting:
+        raise ValueError("Fit on at least one ticker.")
+    return fitting & scored or set(fitting)
+
+
 def fit_classifier(
     model: WindowClassifier,
     training: tuple[np.ndarray, np.ndarray],

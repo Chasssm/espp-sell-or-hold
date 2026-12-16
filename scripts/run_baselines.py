@@ -17,6 +17,7 @@ from src.evaluation.interfaces import classification_metrics, decision_metrics
 from src.features.interfaces import prepare_splits
 from src.features.windows import build_windows
 from src.models.baselines import ConstantDecision, select_logistic
+from src.training.neural import early_stopping_tickers
 
 
 def save_figures(labels: pd.DataFrame, metrics: pd.DataFrame, figures: Path, phase: str) -> None:
@@ -38,8 +39,12 @@ def save_figures(labels: pd.DataFrame, metrics: pd.DataFrame, figures: Path, pha
     plt.close(fig)
 
 
-def train_neural_models(config, training, validation, scaler, output, checkpoints):
-    """Train both classifiers and save best weights, preprocessing, and loss curves."""
+def train_neural_models(config, training, validation, scaler, output, checkpoints, tag=""):
+    """Train both classifiers and save best weights, preprocessing, and loss curves.
+
+    tag separates the files of several settings in one run, such as "_pooled"; the
+    MRVL-only run has one setting and keeps the untagged names.
+    """
     import torch
 
     from src.models.neural import CNN1D, MLP
@@ -68,7 +73,7 @@ def train_neural_models(config, training, validation, scaler, output, checkpoint
         records.plot(x="epoch", y=["train_loss", "validation_loss"], ax=ax)
         ax.axvline(best_epoch, color="gray", linestyle="--", linewidth=1)
         ax.set(title=name.upper(), xlabel="Epoch", ylabel="Binary cross-entropy")
-        checkpoint = checkpoints / f"phase4_{name}.pt"
+        checkpoint = checkpoints / f"phase4{tag}_{name}.pt"
         torch.save({
             "architecture": name, "sessions": sessions, "features": config["features"]["names"],
             "model_state_dict": {key: value.cpu() for key, value in model.state_dict().items()},
@@ -81,9 +86,9 @@ def train_neural_models(config, training, validation, scaler, output, checkpoint
             "validation_loss": history[best_epoch - 1]["validation_loss"],
             "checkpoint": str(checkpoint),
         }
-    fig.savefig(output / "figures/phase4_loss_curves.png", dpi=200)
+    fig.savefig(output / f"figures/phase4_loss_curves{tag}.png", dpi=200)
     plt.close(fig)
-    pd.concat(histories, ignore_index=True).to_csv(output / "metrics/phase4_losses.csv", index=False)
+    pd.concat(histories, ignore_index=True).to_csv(output / f"metrics/phase4_losses{tag}.csv", index=False)
     return models, {"device": str(device), "torch_version": str(torch.__version__), "models": details}
 
 
@@ -97,8 +102,8 @@ def run(config: dict, output: Path, checkpoints: Path | None = None) -> None:
     data = config["data"]
     targets = data["tickers"]["targets"]
     tickers = {ticker for group in data["tickers"].values() for ticker in group}
-    if checkpoints is not None and (targets != ["MRVL"] or tickers != {"MRVL"}):
-        raise ValueError("Phase 4 expects MRVL as the only configured ticker.")
+    if checkpoints is not None and targets != ["MRVL"]:
+        raise ValueError("Phase 4 expects MRVL as the only target; other groups may only add training peers.")
     phase = "phase4" if checkpoints is not None else "phase3"
     for directory in ("metrics", "predictions", "figures"):
         (output / directory).mkdir(parents=True, exist_ok=True)
@@ -136,10 +141,10 @@ def run(config: dict, output: Path, checkpoints: Path | None = None) -> None:
     if checkpoints is None:
         trailing = set()  # Without --with-neural there are no neural models to apply it to.
     for setting, fitting_tickers, scored_tickers in settings:
-        splits = pooled if fitting_tickers == tickers else prepare_splits(
+        splits, scaler = (pooled, pooled_scaler) if fitting_tickers == tickers else prepare_splits(
             histories, config, train_tickers=fitting_tickers,
             include_all_validation=True,
-        )[0]
+        )
         train_x, train = splits["train"]
         val_x, val = splits["validation"]
         select = val.ticker.isin(fitting_tickers).to_numpy()
@@ -153,11 +158,21 @@ def run(config: dict, output: Path, checkpoints: Path | None = None) -> None:
             "logistic_regression": logistic,
         }
         if checkpoints is not None:
-            neural, training_details = train_neural_models(
-                config, (train_x, train.label.to_numpy()), (val_x, val.label.to_numpy()),
-                pooled_scaler, output, checkpoints,
+            # Peers only add training windows; see early_stopping_tickers for the stopping set.
+            stop = val.ticker.isin(early_stopping_tickers(fitting_tickers, set(scored_tickers))).to_numpy()
+            tag = "" if len(settings) == 1 else f"_{setting}"
+            neural, details = train_neural_models(
+                config, (train_x, train.label.to_numpy()), (val_x[stop], val.loc[stop, "label"].to_numpy()),
+                scaler, output, checkpoints, tag,
             )
             models.update(neural)
+            if len(settings) == 1:
+                training_details = details
+            else:
+                training_details.setdefault("device", details["device"])
+                training_details.setdefault("torch_version", details["torch_version"])
+                training_details.setdefault("models", {}).update(
+                    {f"{setting}_{name}": record for name, record in details["models"].items()})
         for ticker in scored_tickers:
             mask = val.ticker.eq(ticker).to_numpy()
             rows = val.loc[mask].reset_index(drop=True)
@@ -168,7 +183,7 @@ def run(config: dict, output: Path, checkpoints: Path | None = None) -> None:
                 ref_x, ref_rows = build_windows(
                     ticker, histories[ticker], config["features"], config["labels"]["horizon_sessions"],
                 )
-                ref_x = pooled_scaler.transform(ref_x.reshape(-1, ref_x.shape[-1])).reshape(ref_x.shape)
+                ref_x = scaler.transform(ref_x.reshape(-1, ref_x.shape[-1])).reshape(ref_x.shape)
             for name, model in models.items():
                 score = pd.Series(model.predict_scores(val_x[mask]), index=rows.index)
                 reference = (
