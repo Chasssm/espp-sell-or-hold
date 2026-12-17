@@ -28,6 +28,17 @@ The CNN led test ROC-AUC. The MLP had the highest accuracy and mean excess retur
 
 Logistic Regression, the MLP, and the 1D CNN can also take technical indicators as extra inputs: RSI, MACD, 50- and 200-day moving-average distances, average true range, one-year range position, and four Futu-style chart indicators. `configs/experiment_ta.yaml` adds the six standard indicators to the five base features on the same training, validation, and test windows. The primary results above use the five base features only. [Indicators, settings, and how to run them](docs/technical_indicators.md)
 
+## Price models
+
+After the project presentation, the models were also built to predict the stock price instead of a HOLD/SELL class: every model forecasts MRVL's close 20 trading days after the decision day, and holds when the forecast is above that day's close. Random walk, drift and ridge baselines are compared with the MLP, the 1D CNN and an LSTM on the same input (the five base features plus relative volume), in a single validation period and in walk-forward validation over seven half-year periods. No model forecast the price better than assuming it would not change; the networks rank windows better than chance. The HOLD/SELL pipeline and its results above are unchanged.
+
+```powershell
+.\.venv\Scripts\python.exe -m scripts.run_price_models
+.\.venv\Scripts\python.exe -m scripts.walk_forward_price --plan configs/price_walk_forward.yaml
+```
+
+[Label, models, data, outputs, results, and how the settings were chosen](docs/price_models.md)
+
 ## Environment
 
 The recorded run used Windows x64, Python 3.12.5, PyTorch 2.14.1+cu126, and an NVIDIA RTX 3070 Ti Laptop GPU. From the repository root in PowerShell:
