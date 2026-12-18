@@ -1,4 +1,4 @@
-"""Terminal excess-return outcomes for split-normalized Yahoo histories."""
+"""Terminal excess-return outcomes and price targets for split-normalized Yahoo histories."""
 
 import numpy as np
 import pandas as pd
@@ -26,6 +26,10 @@ def build_labels(bars: pd.DataFrame, config: dict) -> pd.DataFrame:
     outcome = pd.DataFrame({
         "execution_date": sessions.shift(-1),
         "label_end": sessions.shift(-horizon),
+        # Price target for regression models: the close at label_end, and the close known
+        # when the decision is made. Both are on Yahoo's split-normalized share basis.
+        "decision_close": bars.close,
+        "target_price": bars.close.shift(-horizon),
         "sell_wealth": sell_wealth,
         "hold_wealth": hold_wealth,
         "excess_return": hold_wealth / sell_wealth - 1,

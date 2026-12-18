@@ -1,4 +1,4 @@
-"""Train binary window classifiers and restore the lowest validation loss."""
+"""Train window classifiers or regressors and restore the lowest validation loss."""
 
 from copy import deepcopy
 
@@ -17,8 +17,13 @@ def fit_classifier(
     settings: dict,
     device: torch.device,
     seed: int,
+    loss_fn: nn.Module | None = None,
 ) -> tuple[list[dict], int]:
-    """Fit on training batches and stop after consecutive non-improving epochs."""
+    """Fit on training batches and stop after consecutive non-improving epochs.
+
+    The loss defaults to binary cross-entropy on HOLD labels. Regression models pass a
+    loss such as nn.MSELoss() and standardized price targets instead.
+    """
     model.to(device)
     train_data = TensorDataset(*(torch.tensor(value, dtype=torch.float32) for value in training))
     train_loader = DataLoader(
@@ -28,7 +33,7 @@ def fit_classifier(
     val_x, val_y = (
         torch.tensor(value, dtype=torch.float32, device=device) for value in validation
     )
-    loss_fn = nn.BCEWithLogitsLoss()
+    loss_fn = nn.BCEWithLogitsLoss() if loss_fn is None else loss_fn
     optimizer = torch.optim.Adam(model.parameters(), lr=settings["learning_rate"])
     history = []
     best_state = None
@@ -41,6 +46,10 @@ def fit_classifier(
             optimizer.zero_grad()
             loss = loss_fn(model(windows), labels)
             loss.backward()
+            if settings.get("gradient_clip"):
+                # Rescale the whole gradient when its norm exceeds the cap; standard for
+                # recurrent networks, whose gradients can occasionally blow up.
+                nn.utils.clip_grad_norm_(model.parameters(), settings["gradient_clip"])
             optimizer.step()
             total_loss += loss.detach() * len(labels)
         model.eval()

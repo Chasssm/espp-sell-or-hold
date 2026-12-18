@@ -28,6 +28,28 @@ The CNN led test ROC-AUC. The MLP had the highest accuracy and mean excess retur
 
 Logistic Regression, the MLP, and the 1D CNN can also take technical indicators as extra inputs: RSI, MACD, 50- and 200-day moving-average distances, average true range, one-year range position, and four Futu-style chart indicators. `configs/experiment_ta.yaml` adds the six standard indicators to the five base features on the same training, validation, and test windows. The primary results above use the five base features only. [Indicators, settings, and how to run them](docs/technical_indicators.md)
 
+## Price models
+
+After the project presentation, the models were also built to predict the stock price instead of a HOLD/SELL class: every model forecasts MRVL's close 20 trading days after the decision day, and holds when the forecast is above that day's close. Random walk, drift and ridge baselines are compared with the MLP, the 1D CNN and an LSTM on the same input (the five base features plus relative volume), in a single validation period and in walk-forward validation over seven half-year periods. No model forecast the price better than assuming it would not change; the networks rank windows better than chance. The HOLD/SELL pipeline and its results above are unchanged.
+
+```powershell
+.\.venv\Scripts\python.exe -m scripts.run_price_models
+.\.venv\Scripts\python.exe -m scripts.walk_forward_price --plan configs/price_walk_forward.yaml
+```
+
+[Label, models, data, outputs, results, and how the settings were chosen](docs/price_models.md)
+
+## January 2020 price forecasting benchmark
+
+The completed eight-model MRVL study forecasts the close 20 sessions ahead over seven walk-forward development folds. Random Walk led mean MAE ($7.21), RMSE ($9.15), and log-ratio MSE (0.0220). Kronos-mini zero-shot led directional accuracy (57.1%) and downstream decision ROC-AUC (0.666), with 56.4% decision accuracy, a 47.3% HOLD rate, and +0.93% mean per-window excess return. Ridge had the highest mean excess return (+1.50%). The sample windows overlap, and these development results do not provide an independent final-test estimate. The earlier June 2019 price experiment and the original binary classification test are separate studies.
+
+[Eight-model tables and methodology](docs/price_models.md#january-2020-eight-model-results) ? [Metrics](results/metrics/price_jan2020/) ? [Figures](results/figures/price_jan2020/) ? [Full report](results/reports/price_jan2020/experimental_report.md)
+
+
+### Forecast-based ESPP decisions
+
+Across the seven development folds, Ridge led mean excess return (+1.50%) and beat both Immediate Sell and Always Hold in three folds. Kronos-mini zero-shot led decision ROC-AUC (0.666). No forecasting strategy consistently beat both fixed policies. The original classifier and price validation windows overlap, but differences in features and model selection prevent an objective-only comparison. [Decision analysis, figures, and final evaluation protocol](results/reports/price_jan2020/decision_analysis.md)
+
 ## Environment
 
 The recorded run used Windows x64, Python 3.12.5, PyTorch 2.14.1+cu126, and an NVIDIA RTX 3070 Ti Laptop GPU. From the repository root in PowerShell:

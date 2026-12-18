@@ -1,0 +1,34 @@
+# Walk-forward evaluation of the price models in configs/experiment_price.yaml: each of seven
+# half-year folds is scored by models trained only on earlier data. The six months before a
+# fold are used only for early stopping and the ridge penalty, and windows whose 20-session
+# outcome crosses a boundary are purged. The test period (from 2025-09-01) is cut off before
+# any window is built. Run with
+#   python -m scripts.walk_forward_price --plan configs/price_walk_forward.yaml
+#
+# The current settings were chosen with this procedure (results in the team document):
+#   Stage A, input: relative volume added (lower error for the MLP and LSTM in 5-6 of 7 folds);
+#     lookbacks of 20 and 40 sessions, log VIX, and training from 2011 were not adopted.
+#   Stage B, LSTM: learning rate 0.0003 with gradient clipping at 1.0 (lower error in 6 of 7
+#     folds); hidden sizes of 16 and 64 and other combinations were not adopted.
+#   Drift: forecasting from no change instead of the training average lowered the mean
+#     error (tuned LSTM: 0.0243 to 0.0229) but was better in only 4 of 7 folds, all of them
+#     falling markets, so the training average is kept.
+# To test a new choice, add a variant with dotted-key overrides and a success_rule, e.g.
+#   variants: {current: {}, shorter: {features.lookback_sessions: 20}}
+#   success_rule: {baseline: current, networks: [mlp, cnn1d, lstm], min_folds_better: 5,
+#                  min_networks_passing: 2}
+base_config: configs/experiment_price.yaml
+folds:
+  - [2022H1, '2022-01-01', '2022-07-01']
+  - [2022H2, '2022-07-01', '2023-01-01']
+  - [2023H1, '2023-01-01', '2023-07-01']
+  - [2023H2, '2023-07-01', '2024-01-01']
+  - [2024H1, '2024-01-01', '2024-07-01']
+  - [2024H2, '2024-07-01', '2025-01-01']
+  - [2025, '2025-01-01', '2025-09-01']
+inner_validation_months: 6
+seeds: [42, 1, 2, 3, 4]
+device: cpu  # Fixed for reproducibility across machines.
+models: [random_walk, drift, ridge, mlp, cnn1d, lstm]
+variants:
+  current: {}

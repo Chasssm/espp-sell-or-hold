@@ -1,0 +1,11 @@
+model,beat_immediate_sell,beat_always_hold,beat_both
+immediate_sell,0,4,0
+always_hold,3,0,0
+random_walk,0,4,0
+drift,3,0,0
+ridge,4,4,3
+mlp,4,4,2
+cnn1d,3,1,0
+lstm,3,3,2
+kronos_mini_zero_shot,5,4,2
+kronos_mini_fine_tuned,4,4,2

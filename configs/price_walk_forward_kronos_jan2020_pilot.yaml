@@ -1,0 +1,24 @@
+base_config: configs/experiment_price_jan2020.yaml
+folds:
+- - 2025
+  - '2025-01-01'
+  - '2025-09-01'
+inner_validation_months: 6
+seeds:
+- 42
+device: cpu
+models:
+- random_walk
+- kronos_mini_zero_shot
+- kronos_mini_fine_tuned
+variants:
+  current: {}
+kronos:
+  inference_config: configs/kronos.yaml
+  training_config: configs/kronos_finetune.yaml
+  device: cuda
+  inference_seeds:
+  - 42
+  training_seeds:
+  - 42
+  reported_cutoff_exclusive: '2024-07-01'

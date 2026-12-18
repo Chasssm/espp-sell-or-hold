@@ -1,0 +1,88 @@
+# Price labels (feedback from the project presentation): the models predict MRVL's closing
+# price 20 sessions after each decision, in dollars, instead of a HOLD/SELL class. The
+# HOLD/SELL decision comes from the forecast: hold when the predicted price is above the
+# decision close. Realized HOLD outcomes and excess returns are used only for scoring.
+# Data and splits are identical to experiment_extended_history.yaml; relative volume is added
+# as a sixth feature. Validation run:
+#   python -m scripts.run_price_models --config configs/experiment_price.yaml
+# Walk-forward run (7 half-year folds before the test period):
+#   python -m scripts.walk_forward_price --plan configs/price_walk_forward.yaml
+seed: 42
+device: auto
+data:
+  source: yfinance
+  interval: 1d
+  start_date: '2020-01-01'  # January snapshot; windows must earn their warm-up.
+  end_date: '2026-12-01'  # Exclusive snapshot boundary.
+  cache_dir: data/raw
+  tickers:
+    targets: [MRVL]
+  snapshot_sha256:
+    MRVL: e617dda26b07c5bb040ca7264ae6412bf16151064fa7c5368e4fe99e1b23cd8b
+
+# All boundaries are inclusive starts except test_end, which is exclusive.
+split:
+  train_start: '2020-01-01'
+  validation_start: '2025-01-01'
+  test_start: '2025-09-01'
+  test_end: '2026-12-01'
+
+features:
+  # Five base features plus relative volume, which lowered the MLP's and LSTM's walk-forward
+  # error (Stage A: 7 half-year folds, 5 seeds; lookbacks of 20 and 40 sessions, log VIX and
+  # training from 2011 were also tested and not adopted). Every price model gets this input.
+  names: [return_1d, close_to_mean, return_volatility, intraday_range, open_to_close, relative_volume]
+  rolling_sessions: 20
+  lookback_sessions: 60
+
+labels:
+  strategy: terminal_excess_return  # Also builds decision_close and target_price.
+  target: price  # Close at label_end in dollars; see src/features/targets.py.
+  horizon_sessions: 20
+  threshold: 0.0  # Defines the realized HOLD outcome used for scoring only.
+
+price_models: [random_walk, drift, ridge, mlp, cnn1d, lstm]
+
+architectures:
+  # The MLP and CNN sizes are fixed in src/models/neural.py (BenchStreet reference).
+  # LSTM: one layer of 32 hidden units, between the CNN and MLP in size. Hidden sizes of 16
+  # and 64 were tested in Stage B and not adopted. Dropout only applies between stacked
+  # layers, so it is unused with one layer.
+  lstm:
+    hidden_size: 32
+    num_layers: 1
+    dropout: 0.0
+
+evaluation:
+  # Hold when predicted price > decision close x (1 + margin). Zero matches the classifiers'
+  # outcome definition, which also has no costs or threshold.
+  price_margin: 0.0
+
+baselines:
+  ridge_alpha: [0.1, 1.0, 10.0, 100.0, 1000.0, 10000.0]
+
+neural_training:
+  loss: mse  # On the standardized log ratio of target price to decision close.
+  learning_rate: 0.001
+  batch_size: 32
+  max_epochs: 50
+  patience: 10
+  gradient_clip: null  # Maximum gradient norm; null disables clipping.
+  # Settings that replace the shared ones for one network. Stage B (walk-forward, 7 folds,
+  # 5 seeds) chose a lower learning rate and gradient clipping for the LSTM: error lower in
+  # 6 of 7 folds and mean excess return kept. At 0.001 it overfit within one or two epochs.
+  per_model:
+    lstm:
+      learning_rate: 0.0003
+      gradient_clip: 1.0
+  # Earlier runs changed a lot with the seed, so every network is trained with five seeds
+  # and results are reported per seed and averaged. The first seed matches the classifiers.
+  seeds: [42, 1, 2, 3, 4]
+
+backtest:
+  execution_timing: next_open_or_horizon_close
+  lot_policy: null
+  transaction_costs: 0.0
+  tax_treatment: excluded
+  cash_return: 0.0
+  risk_free_rate: null

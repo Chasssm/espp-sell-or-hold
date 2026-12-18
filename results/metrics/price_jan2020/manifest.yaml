@@ -1,0 +1,183 @@
+plan:
+  base_config: configs/experiment_price_jan2020.yaml
+  folds:
+  - - 2022H1
+    - '2022-01-01'
+    - '2022-07-01'
+  - - 2022H2
+    - '2022-07-01'
+    - '2023-01-01'
+  - - 2023H1
+    - '2023-01-01'
+    - '2023-07-01'
+  - - 2023H2
+    - '2023-07-01'
+    - '2024-01-01'
+  - - 2024H1
+    - '2024-01-01'
+    - '2024-07-01'
+  - - 2024H2
+    - '2024-07-01'
+    - '2025-01-01'
+  - - 2025
+    - '2025-01-01'
+    - '2025-09-01'
+  inner_validation_months: 6
+  seeds:
+  - 42
+  - 1
+  - 2
+  - 3
+  - 4
+  device: cpu
+  models:
+  - random_walk
+  - drift
+  - ridge
+  - mlp
+  - cnn1d
+  - lstm
+  - kronos_mini_zero_shot
+  - kronos_mini_fine_tuned
+  variants:
+    current: {}
+  kronos:
+    inference_config: configs/kronos.yaml
+    training_config: configs/kronos_finetune.yaml
+    device: cuda
+    inference_seeds:
+    - 42
+    - 1
+    - 2
+    - 3
+    - 4
+    training_seeds:
+    - 42
+    - 1
+    - 2
+    - 3
+    - 4
+    reported_cutoff_exclusive: '2024-07-01'
+snapshot_sha256:
+  current:
+    data\raw\v1_MRVL_2020-01-01_2026-12-01.csv: e617dda26b07c5bb040ca7264ae6412bf16151064fa7c5368e4fe99e1b23cd8b
+device: cpu
+python_version: 3.12.5
+torch_version: 2.14.1+cu126
+numpy_version: 2.5.5
+pandas_version: 3.1.2
+resolved_variants:
+  current:
+    seed: 42
+    device: auto
+    data:
+      source: yfinance
+      interval: 1d
+      start_date: '2020-01-01'
+      end_date: '2026-12-01'
+      cache_dir: data/raw
+      tickers:
+        targets:
+        - MRVL
+      snapshot_sha256:
+        MRVL: e617dda26b07c5bb040ca7264ae6412bf16151064fa7c5368e4fe99e1b23cd8b
+    split:
+      train_start: '2020-01-01'
+      validation_start: '2025-01-01'
+      test_start: '2025-09-01'
+      test_end: '2026-12-01'
+    features:
+      names:
+      - return_1d
+      - close_to_mean
+      - return_volatility
+      - intraday_range
+      - open_to_close
+      - relative_volume
+      rolling_sessions: 20
+      lookback_sessions: 60
+    labels:
+      strategy: terminal_excess_return
+      target: price
+      horizon_sessions: 20
+      threshold: 0.0
+    price_models:
+    - random_walk
+    - drift
+    - ridge
+    - mlp
+    - cnn1d
+    - lstm
+    architectures:
+      lstm:
+        hidden_size: 32
+        num_layers: 1
+        dropout: 0.0
+    evaluation:
+      price_margin: 0.0
+    baselines:
+      ridge_alpha:
+      - 0.1
+      - 1.0
+      - 10.0
+      - 100.0
+      - 1000.0
+      - 10000.0
+    neural_training:
+      loss: mse
+      learning_rate: 0.001
+      batch_size: 32
+      max_epochs: 50
+      patience: 10
+      gradient_clip: null
+      per_model:
+        lstm:
+          learning_rate: 0.0003
+          gradient_clip: 1.0
+      seeds:
+      - 42
+      - 1
+      - 2
+      - 3
+      - 4
+    backtest:
+      execution_timing: next_open_or_horizon_close
+      lot_policy: null
+      transaction_costs: 0.0
+      tax_treatment: excluded
+      cash_return: 0.0
+      risk_free_rate: null
+kronos:
+  inference:
+    source_revision: 67b630e67f6a18c9e9be918d9b4337c960db1e9a
+    model_id: NeoQuasar/Kronos-mini
+    model_revision: f4e68697d9d5aed55cef5c96aabc3376bcad9f81
+    tokenizer_id: NeoQuasar/Kronos-Tokenizer-2k
+    tokenizer_revision: 26966d0035065a0cae0ebad7af8ece35bc1fb51c
+    asset_dir: checkpoints/kronos
+    seed: 42
+    device: auto
+    max_context: 2048
+    batch_size: 8
+    sample_count: 5
+    temperature: 1.0
+    top_k: 0
+    top_p: 0.9
+    clip: 5
+  training:
+    learning_rate: 1.0e-05
+    batch_size: 16
+    max_epochs: 10
+    patience: 3
+    seed: 42
+    device: cuda
+    checkpoint: checkpoints/phase6_kronos_mini.pt
+  asset_sha256:
+    checkpoints\kronos\67b630e67f6a18c9e9be918d9b4337c960db1e9a\LICENSE: acb2d194d378204e5f2be4dcd24d39ecac437903620c790c3315a96dab388fdc
+    checkpoints\kronos\67b630e67f6a18c9e9be918d9b4337c960db1e9a\model\__init__.py: f8f856ca3fedadcaac97e196be23d1aeda1c3c9ffe8903d66d43ea3bcac6240c
+    checkpoints\kronos\67b630e67f6a18c9e9be918d9b4337c960db1e9a\model\kronos.py: 0a5f90282e2039c2de0771473419715c845def154896dbd0f5747837e6241032
+    checkpoints\kronos\67b630e67f6a18c9e9be918d9b4337c960db1e9a\model\module.py: a07edbadc0e96804c8158c021bbc6063bb7cc43b34d7fc470d5c8ff2005a409f
+    checkpoints\kronos\f4e68697d9d5aed55cef5c96aabc3376bcad9f81\config.json: 70daca2cb11e3a979dd6b8ac12ee08e2aace877acf28f5b8dfb4fe5609736201
+    checkpoints\kronos\f4e68697d9d5aed55cef5c96aabc3376bcad9f81\model.safetensors: a7d5f37e2e9fbd9891f7d7d4f72574512dd1f704fee14223e0a8cd0fbf54197c
+    checkpoints\kronos\26966d0035065a0cae0ebad7af8ece35bc1fb51c\config.json: 0b30a443affb03e05a876a083857de9164f899feb7b4d261da02c485c9a3e3b6
+    checkpoints\kronos\26966d0035065a0cae0ebad7af8ece35bc1fb51c\model.safetensors: b97ec46b3b72160509e289183eaf7bdf5f0dac5bb9b49522f6d46638a99a8717
