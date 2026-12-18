@@ -15,7 +15,7 @@ The original HOLD/SELL pipeline and its published results are unchanged. Everyth
 
 **Training scale.** MRVL traded between about $20 and $120, and validation and test prices lie above most of the training years, so the networks do not learn dollars directly. The target is log(target price / decision close), standardized with the training windows' mean and spread. `PriceTarget.to_price` reverses both steps, so every reported prediction is a dollar price. Only training windows are used for this scaling.
 
-**Input.** The 60-session window of the five base features plus `relative_volume` (log of the day's volume over its 20-session average). Every price model gets exactly the same input.
+**Input.** The 60-session window of the five base features plus `relative_volume` (log of the day's volume over its 20-session average). Every local price model gets the same feature input.
 
 ## Models
 
@@ -148,3 +148,49 @@ The script scores every variant on the same decision dates, writes `rule_checks.
 | `scripts/run_price_models.py` | Single validation period |
 | `scripts/walk_forward_price.py` | Walk-forward validation and success rules |
 | `configs/experiment_price.yaml`, `configs/price_walk_forward.yaml` | Settings and walk-forward plan |
+
+
+## Kronos-mini in the terminal-price benchmark
+
+The unified plan extends the seven existing MRVL development folds with zero-shot and predictor-only fine-tuned Kronos-mini. Every model uses the same eligible decision and outcome dates and is scored on the dollar close 20 sessions ahead. Local models use the engineered 60-session feature windows. Kronos uses 60 historical OHLCV bars and future session timestamps through its pretrained interface.
+
+The pinned upstream predictor decodes five paths, averages across the path axis at each step, then reverses its historical-window normalization. The adapter reads the 20th close from that mean path. The secondary decision holds only when this forecast exceeds the observed decision close. MAE, RMSE, MAPE, log-return MSE, directional accuracy, ROC-AUC, decision accuracy, hold rate, mean excess return, and worst-window return use the common scorer.
+
+Zero-shot leaves weights frozen. Fine-tuning reloads the original predictor for each fold and seed, freezes the tokenizer, and uses its native shifted dual-token loss on the 20-session suffix. Prefix-only normalization keeps target values out of the normalization statistics. Earlier observations can warm up the prefix. Training targets end before inner validation, and inner targets end before the outer scoring period. The plan uses the existing AdamW settings and pairs five configurable training seeds with five separately recorded inference seeds. Local model settings are inherited from the existing price plan.
+
+The [Kronos paper](https://arxiv.org/html/2508.02739v1) reports family-level training data through June 2024, including NASDAQ data. Model- and tokenizer-specific cutoffs and MRVL membership are unverified. The full summary is retrospective and includes potentially overlapping periods. The separate post-reported-cutoff summary begins with 2024H2, which does not establish checkpoint-specific independence or historical deployability. The [mini weight history](https://huggingface.co/NeoQuasar/Kronos-mini/commits/main) shows public weights from July 2025. Earlier folds remain retrospective even in the post-cutoff subset.
+
+From the repository root, first place the exact hashed MRVL snapshot listed above into the local cache. Install the pinned inference dependencies and fetch the recorded Kronos assets if needed. The benchmark fails on a missing or mismatched snapshot. Its run command does not download market data.
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements-kronos.txt
+.\.venv\Scripts\python.exe -m scripts.fetch_kronos
+.\.venv\Scripts\python.exe -m scripts.walk_forward_price --plan configs/price_walk_forward_kronos.yaml --models kronos_mini_zero_shot --output results/local/price_kronos_zero
+.\.venv\Scripts\python.exe -m scripts.walk_forward_price --plan configs/price_walk_forward_kronos.yaml --models kronos_mini_fine_tuned --output results/local/price_kronos_fine
+.\.venv\Scripts\python.exe -m scripts.walk_forward_price --plan configs/price_walk_forward_kronos.yaml
+```
+
+The last command runs the unified comparison. Outputs include `predictions.csv`, `folds.csv`, `summary.csv`, `summary_post_reported_cutoff.csv`, and `manifest.yaml`. Per-fold fine-tuned weights and epoch histories are under the run's `checkpoints/` directory. The full default plan fits 35 Kronos predictors, runs 70 Kronos inference passes over fold windows, and fits 105 local neural models. Time one fold and seed on the intended GPU before allocating time for the full run.
+
+## January 2020 eight-model results
+
+This separate run used the pinned January 2020 MRVL snapshot, seven walk-forward development folds, and five seeds for stochastic models. The June 2019 six-model experiment and the original binary classification test remain separate comparisons. These development folds do not provide an independent final-test estimate.
+
+| Model | MAE (USD) | RMSE (USD) | MAPE | Log-ratio MSE | Direction accuracy | Decision ROC-AUC | Decision accuracy | Held | Mean excess return |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Random Walk | 7.21 | 9.15 | 11.55% | 0.0220 | 53.2% | 0.500 | 52.6% | 0.0% | +0.00% |
+| Drift | 7.71 | 9.71 | 12.62% | 0.0242 | 46.8% | 0.500 | 47.4% | 100.0% | +0.73% |
+| Ridge | 8.08 | 10.07 | 13.39% | 0.0258 | 50.1% | 0.563 | 50.1% | 81.4% | +1.50% |
+| MLP | 8.13 | 10.07 | 13.50% | 0.0262 | 49.7% | 0.578 | 49.1% | 80.8% | +1.36% |
+| 1D CNN | 9.59 | 11.62 | 15.76% | 0.0336 | 39.2% | 0.561 | 38.7% | 71.9% | -0.08% |
+| LSTM | 8.05 | 9.92 | 13.16% | 0.0251 | 44.5% | 0.544 | 44.1% | 80.6% | +0.53% |
+| Kronos-mini zero-shot | 7.74 | 9.89 | 12.09% | 0.0255 | 57.1% | 0.666 | 56.4% | 47.3% | +0.93% |
+| Kronos-mini fine-tuned | 8.41 | 10.50 | 13.32% | 0.0279 | 54.7% | 0.608 | 54.4% | 58.8% | +0.74% |
+
+Each fold is weighted equally after averaging seeds within each model and fold. Mean excess return is per hypothetical decision relative to immediate sale. The full decision table also reports worst-window returns.
+
+[Metrics and predictions](../results/metrics/price_jan2020/) ? [PNG and PDF figures](../results/figures/price_jan2020/) ? [Experimental report](../results/reports/price_jan2020/experimental_report.md)
+
+### Forecast-based ESPP decisions
+
+Across the seven development folds, Ridge led mean excess return (+1.50%) and beat both Immediate Sell and Always Hold in three folds. Kronos-mini zero-shot led decision ROC-AUC (0.666). No forecasting strategy consistently beat both fixed policies. The original classifier and price validation windows overlap, but differences in features and model selection prevent an objective-only comparison. [Decision analysis, figures, and final evaluation protocol](../results/reports/price_jan2020/decision_analysis.md)
