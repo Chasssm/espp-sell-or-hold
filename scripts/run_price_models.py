@@ -1,4 +1,4 @@
-"""Train price-forecasting models on MRVL and compare them on the validation period only.
+"""Train price-forecasting models on one ticker (MRVL by default) and compare them on the validation period only.
 
 The label is the close `horizon_sessions` after each decision, in dollars. Each model
 forecasts that price, and the HOLD/SELL decision follows from the forecast (see
@@ -95,8 +95,8 @@ def run(config: dict, output: Path, checkpoints: Path) -> pd.DataFrame:
     if config["labels"].get("target") != "price":
         raise ValueError("This script needs labels.target: price.")
     data = config["data"]
-    if data["tickers"].get("targets") != ["MRVL"] or set(data["tickers"]) != {"targets"}:
-        raise ValueError("Price models are trained on MRVL alone.")
+    if len(data["tickers"].get("targets", [])) != 1 or set(data["tickers"]) != {"targets"}:
+        raise ValueError("Price models are trained on one target ticker alone.")
     snapshots = [path for _, path in sorted(snapshot_paths(data).items())]
     missing = [str(path) for path in snapshots if not path.is_file()]
     if missing:

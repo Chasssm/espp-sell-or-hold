@@ -50,6 +50,10 @@ The completed eight-model MRVL study forecasts the close 20 sessions ahead over 
 
 Across the seven development folds, Ridge led mean excess return (+1.50%) and beat both Immediate Sell and Always Hold in three folds. Kronos-mini zero-shot led decision ROC-AUC (0.666). No forecasting strategy consistently beat both fixed policies. The original classifier and price validation windows overlap, but differences in features and model selection prevent an objective-only comparison. [Decision analysis, figures, and final evaluation protocol](results/reports/price_jan2020/decision_analysis.md)
 
+### Second company: Broadcom (AVGO)
+
+The same eight-model benchmark and decision analysis, repeated on AVGO with no setting changed. AVGO rose in six of seven folds: Drift led the forecast errors, no model beat Always Hold (+4.13% per window), the 1D CNN ranked windows best (ROC-AUC 0.586), and Kronos had the highest errors. [AVGO decision analysis and MRVL comparison](results/reports/price_avgo_jan2020/decision_analysis.md) · [Benchmark report](results/reports/price_avgo_jan2020/experimental_report.md)
+
 ## Environment
 
 The recorded run used Windows x64, Python 3.12.5, PyTorch 2.14.1+cu126, and an NVIDIA RTX 3070 Ti Laptop GPU. From the repository root in PowerShell:

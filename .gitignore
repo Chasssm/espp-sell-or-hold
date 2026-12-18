@@ -17,6 +17,10 @@ __pycache__/
 /results/figures/price_jan2020/*
 !/results/figures/price_jan2020/*.png
 !/results/figures/price_jan2020/*.pdf
+!/results/figures/price_avgo_jan2020/
+/results/figures/price_avgo_jan2020/*
+!/results/figures/price_avgo_jan2020/*.png
+!/results/figures/price_avgo_jan2020/*.pdf
 /results/metrics/*
 !/results/metrics/.gitkeep
 !/results/metrics/phase[3-7]_*.csv
@@ -25,6 +29,10 @@ __pycache__/
 /results/metrics/price_jan2020/*
 !/results/metrics/price_jan2020/*.csv
 !/results/metrics/price_jan2020/manifest.yaml
+!/results/metrics/price_avgo_jan2020/
+/results/metrics/price_avgo_jan2020/*
+!/results/metrics/price_avgo_jan2020/*.csv
+!/results/metrics/price_avgo_jan2020/manifest.yaml
 /results/report/
 /results/predictions/*
 !/results/predictions/.gitkeep

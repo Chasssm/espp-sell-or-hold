@@ -1,0 +1,8 @@
+,value
+validation_status,passed
+folds,7
+model_fold_seed_combinations,196
+prediction_rows,21784
+fine_tuned_checkpoints_verified,35
+kronos_training_seconds_sum,441.1754422087688
+kronos_inference_seconds_sum,399.62684362207074

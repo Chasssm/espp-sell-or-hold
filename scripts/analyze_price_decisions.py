@@ -1,5 +1,10 @@
-"""Summarize ESPP decisions from the frozen January 2020 forecast audit."""
+"""Summarize ESPP decisions from the frozen January 2020 forecast audit.
 
+Defaults read and write the published MRVL folders; --metrics and --figures point it at another
+ticker's audited run (for example the AVGO report folder written by report_price_benchmark).
+"""
+
+import argparse
 from hashlib import sha256
 from pathlib import Path
 
@@ -42,10 +47,11 @@ def build():
     hashes = manifest["snapshot_sha256"]["current"]
     for path, digest in hashes.items():
         if sha256(Path(path).read_bytes()).hexdigest() != digest:
-            raise ValueError("Pinned MRVL data digest changed.")
+            raise ValueError("Pinned data digest changed.")
     config = manifest["resolved_variants"]["current"]
     plan = manifest["plan"]
-    assert config["data"]["tickers"] == {"targets": ["MRVL"]}
+    targets = config["data"]["tickers"]["targets"]
+    assert set(config["data"]["tickers"]) == {"targets"} and len(targets) == 1
     assert (config["features"]["lookback_sessions"], config["labels"]["horizon_sessions"]) == (60, 20)
     assert config["evaluation"]["price_margin"] == 0
     pred = pd.read_csv(METRICS / "audited_predictions.csv", dtype={"fold": str})
@@ -94,14 +100,11 @@ def build():
         aggregate[["accuracy", "roc_auc", "mean_excess_return", "worst_window_excess_return"]],
         how="outer",
     ).reindex(DISPLAY)
-    historical = pd.read_csv(ROOT / "predictions/phase4_validation.csv")
-    old = historical.loc[historical.model.eq("mlp"), ["ticker", "decision_time", "label_end", "label",
-                                                     "execution_date", "excess_return"]]
-    matched = old.merge(reference, on=["ticker", "decision_time", "label_end"], suffixes=("_old", "_price"),
-                        validate="one_to_one")
-    assert matched.label_old.eq(matched.label_price).all()
-    assert matched.execution_date_old.eq(matched.execution_date_price).all()
-    np.testing.assert_allclose(matched.excess_return_old, matched.excess_return_price, atol=1e-12)
+    # The historical classifiers were trained on MRVL only, so other tickers skip this match.
+    if targets != ["MRVL"]:
+        matched = []
+    else:
+        matched = _match_historical(reference)
     pd.DataFrame(coverage).to_csv(METRICS / "decision_execution_gap.csv", index=False)
     for name, frame in (
         ("decision_per_seed", by_seed.set_index(["fold", "model", "seed"])),
@@ -110,6 +113,19 @@ def build():
     ):
         frame.to_csv(METRICS / f"{name}.csv")
     return aggregate, by_fold, post, wins, joint, pd.DataFrame(coverage), len(matched)
+
+
+def _match_historical(reference):
+    """Check that the MRVL classifier validation outcomes match the price run's outcomes."""
+    historical = pd.read_csv(ROOT / "predictions/phase4_validation.csv")
+    old = historical.loc[historical.model.eq("mlp"), ["ticker", "decision_time", "label_end", "label",
+                                                     "execution_date", "excess_return"]]
+    matched = old.merge(reference, on=["ticker", "decision_time", "label_end"], suffixes=("_old", "_price"),
+                        validate="one_to_one")
+    assert matched.label_old.eq(matched.label_price).all()
+    assert matched.execution_date_old.eq(matched.execution_date_price).all()
+    np.testing.assert_allclose(matched.excess_return_old, matched.excess_return_price, atol=1e-12)
+    return matched
 
 
 def plot(aggregate, by_fold, joint):
@@ -162,6 +178,13 @@ def plot(aggregate, by_fold, joint):
 
 
 def main():
+    global METRICS, FIGURES
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--metrics", type=Path, default=METRICS, help="Folder with manifest.yaml and audited tables.")
+    parser.add_argument("--figures", type=Path, default=FIGURES, help="Folder for the decision figures.")
+    args = parser.parse_args()
+    METRICS, FIGURES = args.metrics, args.figures
+    FIGURES.mkdir(parents=True, exist_ok=True)
     aggregate, folds, post, wins, joint, gap, matched = build()
     plot(aggregate, folds, joint)
     print(joint.round(5).to_string())

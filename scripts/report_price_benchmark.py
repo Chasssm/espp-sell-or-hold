@@ -1,4 +1,4 @@
-"""Audit and render the completed eight-model MRVL walk-forward run."""
+"""Audit and render a completed eight-model walk-forward run (MRVL, or the one ticker in its manifest)."""
 
 import argparse
 from hashlib import sha256
@@ -247,14 +247,15 @@ def write_report(destination, fold, aggregate, kronos, post, secondary, pred, me
     seeds = aggregate["price_mae_mean_within_fold_seed_sd"].dropna()
     best_non_kronos = aggregate.loc[[m for m in NAMES if not m.startswith("kronos_")], "price_mae_mean"].idxmin()
     snapshot_hash = next(iter(manifest["snapshot_sha256"]["current"].values()))
+    ticker = manifest["resolved_variants"]["current"]["data"]["tickers"]["targets"][0]
     training = metrics.training_seconds.sum()
     inference = metrics.inference_seconds.sum()
     lines = [
-        "# MRVL terminal-close walk-forward benchmark",
+        f"# {ticker} terminal-close walk-forward benchmark",
         "",
         "## Dataset and methodology",
         "",
-        f"The benchmark used the local January 2020 MRVL snapshot with SHA-256 `{snapshot_hash}`. "
+        f"The benchmark used the local January 2020 {ticker} snapshot with SHA-256 `{snapshot_hash}`. "
         "The snapshot contains 1,737 daily bars from January 2, 2020 through November 30, 2026. "
         "Model preparation used bars before September 1, 2025 only. The exact snapshot was verified before processing.",
         "",
@@ -328,7 +329,7 @@ def write_report(destination, fold, aggregate, kronos, post, secondary, pred, me
         "The measures weight price levels and large misses differently.",
         f"- **After the reported cutoff.** The two eligible folds are 2024H2 and January–August 2025. "
         f"The MAE leader was {winner(post.price_mae)} and the log-ratio MSE leader was {winner(post.log_mse)}. "
-        "This is a sensitivity comparison, since exact checkpoint and tokenizer cutoffs and MRVL membership are unverified.",
+        f"This is a sensitivity comparison, since exact checkpoint and tokenizer cutoffs and {ticker} membership are unverified.",
         f"- **Seed sensitivity.** Across stochastic models, mean within-fold MAE SD ranged from "
         f"{seeds.min():.3f} USD ({NAMES[seeds.idxmin()]}) to {seeds.max():.3f} USD ({NAMES[seeds.idxmax()]}). "
         "Kronos fine-tuned variability reflects paired training and inference seeds.",

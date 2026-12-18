@@ -1,0 +1,62 @@
+# The eight-model January 2020 benchmark (configs/price_walk_forward_kronos_jan2020.yaml) on AVGO.
+# Only base_config differs. Run:
+#   python -m scripts.walk_forward_price --plan configs/price_walk_forward_kronos_avgo_jan2020.yaml
+base_config: configs/experiment_price_avgo_jan2020.yaml
+folds:
+- - 2022H1
+  - '2022-01-01'
+  - '2022-07-01'
+- - 2022H2
+  - '2022-07-01'
+  - '2023-01-01'
+- - 2023H1
+  - '2023-01-01'
+  - '2023-07-01'
+- - 2023H2
+  - '2023-07-01'
+  - '2024-01-01'
+- - 2024H1
+  - '2024-01-01'
+  - '2024-07-01'
+- - 2024H2
+  - '2024-07-01'
+  - '2025-01-01'
+- - 2025
+  - '2025-01-01'
+  - '2025-09-01'
+inner_validation_months: 6
+seeds:
+- 42
+- 1
+- 2
+- 3
+- 4
+device: cpu
+models:
+- random_walk
+- drift
+- ridge
+- mlp
+- cnn1d
+- lstm
+- kronos_mini_zero_shot
+- kronos_mini_fine_tuned
+variants:
+  current: {}
+kronos:
+  inference_config: configs/kronos.yaml
+  training_config: configs/kronos_finetune.yaml
+  device: mps  # Apple GPU on the machine that ran AVGO; the MRVL run used cuda.
+  inference_seeds:
+  - 42
+  - 1
+  - 2
+  - 3
+  - 4
+  training_seeds:
+  - 42
+  - 1
+  - 2
+  - 3
+  - 4
+  reported_cutoff_exclusive: '2024-07-01'

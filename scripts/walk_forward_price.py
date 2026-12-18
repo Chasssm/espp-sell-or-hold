@@ -117,10 +117,12 @@ def run(plan: dict, output: Path) -> pd.DataFrame:
             raise ValueError("Provide inference seeds and one training seed per fine-tuned run.")
         for config, _ in prepared.values():
             data = config["data"]
-            if (data["tickers"] != {"targets": ["MRVL"]} or "MRVL" not in data.get("snapshot_sha256", {})
+            targets = data["tickers"].get("targets", [])
+            if (set(data["tickers"]) != {"targets"} or len(targets) != 1
+                    or targets[0] not in data.get("snapshot_sha256", {})
                     or config["features"]["lookback_sessions"] != 60
                     or config["labels"]["horizon_sessions"] != 20):
-                raise ValueError("Kronos requires the pinned MRVL snapshot and 60/20 windows.")
+                raise ValueError("Kronos requires one pinned target snapshot and 60/20 windows.")
     kronos = KronosPrice(options) if options else None
     output.mkdir(parents=True, exist_ok=True)
     device = torch.device(plan["device"])
@@ -163,7 +165,7 @@ def run(plan: dict, output: Path) -> pd.DataFrame:
                 predicted = target.to_price(model.predict_outputs(fx), rows.decision_close)
                 forecasts.append((model_name, seed, predicted, {"best_epoch": epoch, "train_windows": len(train)}))
             if kronos:
-                bars = histories[name]["MRVL"]
+                bars = histories[name][config["data"]["tickers"]["targets"][0]]
                 split = fold_splits(config, fold_start, fold_end, plan["inner_validation_months"])["split"]
                 lookback, horizon = config["features"]["lookback_sessions"], config["labels"]["horizon_sessions"]
                 zero_shot = kronos.new_model() if KRONOS[0] in kronos_names else None
